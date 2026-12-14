@@ -33,18 +33,14 @@
       user-select: none;
     }
 
-    /* Full-Screen App Shell Container (100% Edge-to-Edge on Mobile, Tablet & Desktop) */
+    /* Full-Screen App Shell */
     .app-shell {
       position: fixed;
       inset: 0;
       z-index: 10;
       width: 100vw;
       height: 100dvh;
-      max-width: none;
-      max-height: none;
-      border-radius: 0;
-      border: none;
-      background: #141416;
+      background: #0e0e11;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -69,7 +65,7 @@
       object-fit: cover;
       object-position: center 20%;
       filter: contrast(1.06) saturate(1.12) brightness(0.95);
-      transition: opacity 0.5s ease, transform 0.8s ease;
+      transition: opacity 0.5s ease, transform 0.8s ease, object-position 0.5s ease;
     }
 
     /* Moody Grayscale Spotlight & Crimson Headphone Rim Overlay */
@@ -111,7 +107,7 @@
       position: relative;
       z-index: 10;
       width: 100%;
-      padding: calc(16px + env(safe-area-inset-top, 0px)) clamp(18px, 4vw, 36px) 8px clamp(18px, 4vw, 36px);
+      padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 8px 18px;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -250,7 +246,7 @@
       position: relative;
       z-index: 10;
       width: 100%;
-      padding: 0 clamp(22px, 5vw, 44px) calc(28px + env(safe-area-inset-bottom, 0px)) clamp(22px, 5vw, 44px);
+      padding: 0 22px calc(28px + env(safe-area-inset-bottom, 0px)) 22px;
       display: flex;
       flex-direction: column;
       gap: 24px;
@@ -281,7 +277,7 @@
     .headline {
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-weight: 800;
-      font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+      font-size: clamp(1.85rem, 7.2vw, 2.35rem);
       line-height: 1.15;
       letter-spacing: -0.02em;
       background: linear-gradient(120deg, #ff2a4b 0%, #ff6b81 36%, #ffd166 72%, #5ce1e6 100%);
@@ -296,11 +292,11 @@
     .subtitle {
       font-family: 'Inter', sans-serif;
       font-weight: 400;
-      font-size: clamp(0.92rem, 2.2vw, 1.05rem);
+      font-size: 0.94rem;
       line-height: 1.5;
       color: #ffffff;
       margin: 0;
-      max-width: 560px;
+      max-width: 360px;
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
     }
 
@@ -344,11 +340,11 @@
       box-shadow: 0 0 14px rgba(255, 30, 45, 0.68);
     }
 
-    /* Glassmorphic Pill Container for Play/Pause Button */
+    /* Glassmorphic Pill Container for Manual Slide Controls + Play/Pause Button */
     .nav-pill-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 5px;
       border-radius: 999px;
       background: rgba(26, 26, 30, 0.68);
@@ -360,10 +356,10 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.1);
     }
 
-    /* Circular Action Button (Play/Pause) */
+    /* Circular Action Buttons */
     .circle-btn {
-      width: 58px;
-      height: 58px;
+      width: 56px;
+      height: 56px;
       border-radius: 999px;
       display: flex;
       align-items: center;
@@ -376,6 +372,20 @@
 
     .circle-btn:active {
       transform: scale(0.92);
+    }
+
+    /* Manual Prev/Next Slide Buttons */
+    .btn-slide-nav {
+      width: 44px;
+      height: 44px;
+      background: rgba(18, 18, 21, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+
+    .btn-slide-nav:hover {
+      background: rgba(38, 38, 44, 0.9);
+      border-color: rgba(255, 255, 255, 0.42);
     }
 
     /* Play/Pause Button (Vibrant Crimson-Red Neon Gradient) */
@@ -424,6 +434,315 @@
 
     .neon-glow-pulse {
       animation: neonPulse 3s ease-in-out infinite;
+    }
+
+    /* =========================================================================
+       TABLET LOOK (700px - 1099px): Split Studio Stage + Glass Console
+       ========================================================================= */
+    @media (min-width: 700px) and (max-width: 1099px) {
+      .app-shell {
+        background:
+          radial-gradient(circle at 28% 34%, rgba(255, 30, 45, 0.22), transparent 44%),
+          radial-gradient(circle at 78% 72%, rgba(92, 225, 230, 0.12), transparent 48%),
+          #09090d;
+      }
+
+      .top-header-layer {
+        padding: 22px 28px 10px 28px;
+      }
+
+      .status-strip {
+        padding: 10px 18px;
+        background: rgba(18, 18, 24, 0.76);
+        border-color: rgba(255, 255, 255, 0.16);
+      }
+
+      .brand-title {
+        font-size: 1.08rem;
+      }
+
+      .hero-artwork {
+        inset: 84px 28px 250px 28px;
+        width: calc(100% - 56px);
+        height: calc(100% - 334px);
+        border-radius: 32px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow:
+          0 24px 70px rgba(0, 0, 0, 0.78),
+          0 0 42px rgba(255, 30, 45, 0.18);
+      }
+
+      .hero-image {
+        object-position: center 16%;
+      }
+
+      .bottom-fade {
+        display: none;
+      }
+
+      .content-layer {
+        width: calc(100% - 56px);
+        margin: 0 auto 24px auto;
+        padding: 24px 28px;
+        border-radius: 30px;
+        background: rgba(16, 16, 22, 0.84);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        box-shadow:
+          0 20px 60px rgba(0, 0, 0, 0.75),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        gap: 18px;
+      }
+
+      .headline {
+        font-size: clamp(2.1rem, 4vw, 2.7rem);
+      }
+
+      .subtitle {
+        max-width: 620px;
+        font-size: 1rem;
+      }
+    }
+
+    /* =========================================================================
+       LAPTOP & COMPUTER LOOK (1100px - 1799px): Widescreen Dual-Pane Studio Deck
+       ========================================================================= */
+    @media (min-width: 1100px) and (max-width: 1799px) {
+      .app-shell {
+        background:
+          radial-gradient(circle at 72% 45%, rgba(255, 30, 45, 0.24), transparent 42%),
+          radial-gradient(circle at 22% 75%, rgba(92, 225, 230, 0.14), transparent 46%),
+          #07070a;
+      }
+
+      .top-header-layer {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 44px 12px 44px;
+      }
+
+      .status-strip {
+        flex: 1;
+        max-width: 540px;
+        padding: 10px 18px;
+        background: rgba(18, 18, 24, 0.74);
+      }
+
+      .brand-title {
+        font-size: 1.12rem;
+      }
+
+      .credits-strip {
+        gap: 18px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: rgba(18, 18, 24, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 0.82rem;
+      }
+
+      /* Right-Side Framed Studio Artwork Card on Laptop/Desktop */
+      .hero-artwork {
+        top: 86px;
+        right: 44px;
+        bottom: 36px;
+        left: auto;
+        width: min(46vw, 640px);
+        height: calc(100% - 122px);
+        border-radius: 36px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        box-shadow:
+          0 30px 90px rgba(0, 0, 0, 0.85),
+          0 0 60px rgba(255, 30, 45, 0.22);
+      }
+
+      .hero-image {
+        object-position: center 15%;
+      }
+
+      .cyberpunk-lighting {
+        background:
+          radial-gradient(circle at 50% 30%, rgba(255, 30, 45, 0.26) 0%, transparent 45%),
+          linear-gradient(180deg, rgba(14, 14, 18, 0.35) 0%, rgba(12, 12, 15, 0.1) 50%, rgba(8, 8, 11, 0.78) 100%);
+      }
+
+      .bottom-fade {
+        display: none;
+      }
+
+      /* Left-Side Glass Control Deck on Laptop/Desktop */
+      .content-layer {
+        width: calc(100% - min(46vw, 640px) - 116px);
+        max-width: 720px;
+        margin: auto 0 36px 44px;
+        padding: 36px 40px;
+        border-radius: 36px;
+        background: rgba(16, 16, 22, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        box-shadow:
+          0 25px 75px rgba(0, 0, 0, 0.8),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        gap: 28px;
+      }
+
+      .now-playing-kicker {
+        font-size: 0.82rem;
+        letter-spacing: 0.1em;
+        margin-bottom: 10px;
+      }
+
+      .headline {
+        font-size: clamp(2.6rem, 3.6vw, 3.6rem);
+        line-height: 1.1;
+        margin-bottom: 14px;
+      }
+
+      .subtitle {
+        font-size: 1.06rem;
+        line-height: 1.6;
+        max-width: 580px;
+      }
+
+      .btn-slide-nav {
+        width: 52px;
+        height: 52px;
+      }
+
+      .circle-btn.btn-play {
+        width: 66px;
+        height: 66px;
+      }
+    }
+
+    /* =========================================================================
+       SMART TV / BIG SCREEN LOOK (1800px+): Cinema Broadcast Stage
+       ========================================================================= */
+    @media (min-width: 1800px) {
+      .app-shell {
+        background:
+          radial-gradient(circle at 75% 42%, rgba(255, 30, 45, 0.28), transparent 44%),
+          radial-gradient(circle at 20% 78%, rgba(255, 209, 102, 0.11), transparent 48%),
+          #050507;
+      }
+
+      .top-header-layer {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 36px 68px 16px 68px;
+      }
+
+      .status-strip {
+        max-width: 760px;
+        padding: 14px 26px;
+        gap: 16px;
+        background: rgba(16, 16, 22, 0.8);
+      }
+
+      .brand-title {
+        font-size: 1.45rem;
+      }
+
+      .timer-pill, .live-pill {
+        font-size: 0.95rem;
+        padding: 6px 14px;
+      }
+
+      .credits-strip {
+        gap: 24px;
+        padding: 12px 24px;
+        border-radius: 999px;
+        background: rgba(16, 16, 22, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 1rem;
+      }
+
+      .hero-artwork {
+        top: 118px;
+        right: 68px;
+        bottom: 56px;
+        left: auto;
+        width: 46vw;
+        height: calc(100% - 174px);
+        border-radius: 44px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 30, 45, 0.28);
+        box-shadow:
+          0 40px 120px rgba(0, 0, 0, 0.92),
+          0 0 90px rgba(255, 30, 45, 0.28);
+      }
+
+      .hero-image {
+        object-position: center 14%;
+      }
+
+      .bottom-fade {
+        display: none;
+      }
+
+      .content-layer {
+        width: calc(48vw - 110px);
+        max-width: none;
+        margin: auto 0 56px 68px;
+        padding: 48px 54px;
+        border-radius: 44px;
+        background: rgba(15, 15, 21, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(28px);
+        -webkit-backdrop-filter: blur(28px);
+        box-shadow:
+          0 32px 96px rgba(0, 0, 0, 0.88),
+          inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        gap: 36px;
+      }
+
+      .now-playing-kicker {
+        font-size: 1.05rem;
+        letter-spacing: 0.12em;
+        margin-bottom: 14px;
+      }
+
+      .headline {
+        font-size: 4.5rem;
+        line-height: 1.08;
+        margin-bottom: 18px;
+      }
+
+      .subtitle {
+        font-size: 1.45rem;
+        line-height: 1.55;
+        max-width: 820px;
+      }
+
+      .dot-btn {
+        height: 15px;
+        width: 15px;
+      }
+
+      .dot-btn.active {
+        width: 52px;
+      }
+
+      .btn-slide-nav {
+        width: 66px;
+        height: 66px;
+      }
+
+      .circle-btn.btn-play {
+        width: 84px;
+        height: 84px;
+      }
+
+      .circle-btn svg {
+        width: 34px;
+        height: 34px;
+      }
     }
 
     /* Toast Notification */
@@ -636,14 +955,14 @@
   </style>
 </head>
 <body>
-  <!-- Full-Screen Mobile & Desktop Live Radio Container -->
+  <!-- Full-Screen Adaptive Live Radio Container (Phone, Tablet, Laptop/PC & Smart TV) -->
   <main class="app-shell" id="appShell" aria-label="BiharFM Live Radio">
     <!-- Subtle Status Toast -->
     <div class="toast-banner" id="toastBanner" role="status">
       Syncing live stream...
     </div>
 
-    <!-- Fullscreen Hero Artwork Layer -->
+    <!-- Fullscreen / Framed Hero Artwork Layer -->
     <div class="hero-artwork" id="heroArtwork">
       <!-- Sleek Monochrome Left-Facing Side-Profile Vector Illustration with Glowing Crimson Headphone Ring -->
       <svg
@@ -780,19 +1099,19 @@
       </div>
     </header>
 
-    <!-- Bottom Foreground Content & Play/Pause Control -->
+    <!-- Bottom Foreground Content & Manual Slide + Play/Pause Controls -->
     <section class="content-layer">
       <div class="text-block" id="textBlock">
-        <div class="now-playing-kicker" id="slideKicker">BiharFM • Live Broadcast</div>
+        <div class="now-playing-kicker" id="slideKicker">BiharFM • 24/7 Live Radio</div>
         <h1 class="headline" id="songTitle">Bihar FM</h1>
         <p class="subtitle" id="slideSubtitle">
           24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.
         </p>
       </div>
 
-      <nav class="bottom-nav" aria-label="Slide pagination and audio controls">
-        <!-- Left Side: 3-Dot Pagination Indicator -->
-        <div class="pagination" id="paginationDots" role="tablist" aria-label="About BiharFM slides">
+      <nav class="bottom-nav" aria-label="Manual slide controls and audio player">
+        <!-- Left Side: Manual 3-Dot Pagination Indicator -->
+        <div class="pagination" id="paginationDots" role="tablist" aria-label="Manual BiharFM slides">
           <button
             type="button"
             class="dot-btn"
@@ -816,8 +1135,30 @@
           ></button>
         </div>
 
-        <!-- Right Side: Play/Pause Button -->
+        <!-- Right Side: Manual Prev/Next Slide Buttons + Play/Pause Button -->
         <div class="nav-pill-group">
+          <button
+            type="button"
+            class="circle-btn btn-slide-nav"
+            id="prevSlideBtn"
+            aria-label="Previous Slide"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="circle-btn btn-slide-nav"
+            id="nextSlideBtn"
+            aria-label="Next Slide"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+
           <button
             type="button"
             class="circle-btn btn-play"
@@ -897,7 +1238,7 @@
     const retryBtn = document.getElementById("retryBtn");
     const toastBanner = document.getElementById("toastBanner");
 
-    /* ================= SLIDES ABOUT BIHARFM ================= */
+    /* ================= MANUAL-ONLY SLIDES ABOUT BIHARFM ================= */
     let liveTrackTitle = "Bihar FM";
     let liveTrackSubtitle = "24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.";
 
@@ -931,6 +1272,8 @@
     const slideSubtitle = document.getElementById("slideSubtitle");
     const heroArtwork = document.getElementById("heroArtwork");
     const dotButtons = document.querySelectorAll(".dot-btn");
+    const prevSlideBtn = document.getElementById("prevSlideBtn");
+    const nextSlideBtn = document.getElementById("nextSlideBtn");
 
     let toastTimeout = null;
     function showToast(message) {
@@ -955,8 +1298,9 @@
       }
     }
 
-    function updateSlide(index) {
+    function goToSlideManual(index) {
       const normalized = ((index % biharFmSlides.length) + biharFmSlides.length) % biharFmSlides.length;
+      if (normalized === currentSlide) return;
       currentSlide = normalized;
 
       dotButtons.forEach((btn, i) => {
@@ -974,13 +1318,22 @@
       }, 170);
     }
 
+    // Manual Dot Click
     dotButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        updateSlide(Number(btn.getAttribute("data-slide")));
+        goToSlideManual(Number(btn.getAttribute("data-slide")));
       });
     });
 
-    // Touch swipe on app shell to switch BiharFM slides
+    // Manual Prev/Next Button Click
+    prevSlideBtn.addEventListener("click", () => {
+      goToSlideManual(currentSlide - 1);
+    });
+    nextSlideBtn.addEventListener("click", () => {
+      goToSlideManual(currentSlide + 1);
+    });
+
+    // Manual Touch Swipe (Phone & Tablet)
     let touchStartX = 0;
     const appShell = document.getElementById("appShell");
 
@@ -991,9 +1344,19 @@
     appShell.addEventListener("touchend", (e) => {
       const deltaX = e.changedTouches[0].screenX - touchStartX;
       if (Math.abs(deltaX) > 45) {
-        updateSlide(deltaX < 0 ? currentSlide + 1 : currentSlide - 1);
+        goToSlideManual(deltaX < 0 ? currentSlide + 1 : currentSlide - 1);
       }
     }, { passive: true });
+
+    // Manual Keyboard Arrow Keys (TV Remote / Laptop / Computer)
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement === lpInput) return;
+      if (e.key === "ArrowLeft") {
+        goToSlideManual(currentSlide - 1);
+      } else if (e.key === "ArrowRight") {
+        goToSlideManual(currentSlide + 1);
+      }
+    });
 
     /* ================= LONG PRESS DASHBOARD ================= */
     let lpTimer = null;
