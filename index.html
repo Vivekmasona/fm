@@ -218,10 +218,14 @@
     }
 
     .dev-animated-name {
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      color: #ff4d5a;
+      color: rgba(212, 212, 216, 0.85);
+      font-weight: 500;
       white-space: nowrap;
+    }
+
+    .dev-animated-name strong {
+      color: #ffffff;
+      font-weight: 700;
     }
 
     .powered-by {
@@ -1014,7 +1018,7 @@
       </div>
 
       <div class="credits-strip">
-        <div class="dev-animated-name">Developer: Vivek Masona</div>
+        <div class="dev-animated-name">Developer: <strong>Vivek Masona</strong></div>
         <div class="powered-by">Powered by <strong>Vidofy</strong></div>
       </div>
     </header>
@@ -1050,7 +1054,7 @@
             type="button"
             class="dot-btn"
             data-slide="2"
-            aria-label="Slide 3: Instant WebRTC Stream"
+            aria-label="Slide 3: Instant Live Stream"
             aria-selected="false"
           ></button>
         </div>
@@ -1190,21 +1194,21 @@
           if (target.requestFullscreen) {
             await target.requestFullscreen();
           } else if (target.webkitRequestFullscreen) {
-            target.webkitRequestFullscreen();
+            await target.webkitRequestFullscreen();
           } else if (target.mozRequestFullScreen) {
-            target.mozRequestFullScreen();
+            await target.mozRequestFullScreen();
           } else if (target.msRequestFullscreen) {
-            target.msRequestFullscreen();
+            await target.msRequestFullscreen();
           }
         } else {
           if (document.exitFullscreen) {
             await document.exitFullscreen();
           } else if (document.webkitExitFullscreen) {
-            document.webkitExitFullscreen();
+            await document.webkitExitFullscreen();
           } else if (document.mozCancelFullScreen) {
-            document.mozCancelFullScreen();
+            await document.mozCancelFullScreen();
           } else if (document.msExitFullscreen) {
-            document.msExitFullscreen();
+            await document.msExitFullscreen();
           }
         }
       } catch {
@@ -1290,7 +1294,7 @@
       {
         kicker: "BiharFM • Vidofy Stream",
         title: "Low-Latency Live Audio Stream",
-        subtitle: "Real-time WebRTC audio powered by Vidofy with instant stream sync and zero-lag playback.",
+        subtitle: "High-speed live audio powered by Vidofy with instant stream sync and zero-lag playback.",
         useLiveMeta: false
       }
     ];
@@ -1685,4 +1689,3 @@
   </script>
 </body>
 </html>
-
