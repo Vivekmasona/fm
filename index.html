@@ -1,4 +1,10 @@
-```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BiharFM Live Radio</title>
+
   <!-- PWA Setup -->
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="192.png" />
@@ -14,60 +20,35 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    body {
+    html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
       font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #09090b;
       color: #ffffff;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow-x: hidden;
+      overflow: hidden;
       -webkit-user-select: none;
       user-select: none;
     }
 
-    /* Ambient Desktop Background Glow */
-    .ambient-backdrop {
+    /* Full-Screen App Shell Container (100% Edge-to-Edge on Mobile, Tablet & Desktop) */
+    .app-shell {
       position: fixed;
       inset: 0;
-      background:
-        radial-gradient(circle at 42% 32%, rgba(255, 30, 45, 0.14), transparent 46%),
-        radial-gradient(circle at 65% 65%, rgba(120, 120, 126, 0.1), transparent 52%),
-        #09090b;
-      z-index: 0;
-      pointer-events: none;
-    }
-
-    /* Mobile App Frame Container */
-    .app-shell {
-      position: relative;
       z-index: 10;
-      width: 100%;
+      width: 100vw;
       height: 100dvh;
-      max-width: 100%;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+      border: none;
       background: #141416;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-    }
-
-    /* Framed Mobile Presentation on Tablet & Desktop */
-    @media (min-width: 500px) {
-      .app-shell {
-        width: 412px;
-        height: 860px;
-        max-height: 94vh;
-        border-radius: 38px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        box-shadow:
-          0 30px 90px rgba(0, 0, 0, 0.88),
-          0 0 55px rgba(255, 30, 45, 0.16),
-          inset 0 1px 1px rgba(255, 255, 255, 0.14);
-      }
     }
 
     /* Fullscreen Hero Artwork Layer */
@@ -129,7 +110,8 @@
     .top-header-layer {
       position: relative;
       z-index: 10;
-      padding: 16px 18px 8px 18px;
+      width: 100%;
+      padding: calc(16px + env(safe-area-inset-top, 0px)) clamp(18px, 4vw, 36px) 8px clamp(18px, 4vw, 36px);
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -140,7 +122,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 8px 14px;
       border-radius: 999px;
       background: rgba(20, 20, 23, 0.68);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -158,7 +140,7 @@
 
     .brand-title {
       font-weight: 800;
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       letter-spacing: 0.02em;
       color: #ffffff;
       white-space: nowrap;
@@ -222,7 +204,7 @@
       justify-content: space-between;
       gap: 8px;
       padding: 0 6px;
-      font-size: 0.72rem;
+      font-size: 0.74rem;
     }
 
     .dev-animated-name {
@@ -267,7 +249,8 @@
     .content-layer {
       position: relative;
       z-index: 10;
-      padding: 0 24px 32px 24px;
+      width: 100%;
+      padding: 0 clamp(22px, 5vw, 44px) calc(28px + env(safe-area-inset-bottom, 0px)) clamp(22px, 5vw, 44px);
       display: flex;
       flex-direction: column;
       gap: 24px;
@@ -277,7 +260,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.72rem;
+      font-size: 0.74rem;
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -298,8 +281,8 @@
     .headline {
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-weight: 800;
-      font-size: clamp(1.78rem, 7.2vw, 2.2rem);
-      line-height: 1.16;
+      font-size: clamp(1.85rem, 6.5vw, 2.75rem);
+      line-height: 1.15;
       letter-spacing: -0.02em;
       background: linear-gradient(120deg, #ff2a4b 0%, #ff6b81 36%, #ffd166 72%, #5ce1e6 100%);
       -webkit-background-clip: text;
@@ -313,11 +296,11 @@
     .subtitle {
       font-family: 'Inter', sans-serif;
       font-weight: 400;
-      font-size: 0.92rem;
+      font-size: clamp(0.92rem, 2.2vw, 1.05rem);
       line-height: 1.5;
       color: #ffffff;
       margin: 0;
-      max-width: 345px;
+      max-width: 560px;
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
     }
 
@@ -361,7 +344,7 @@
       box-shadow: 0 0 14px rgba(255, 30, 45, 0.68);
     }
 
-    /* Glassmorphic Pill Container for Play & Share Buttons */
+    /* Glassmorphic Pill Container for Play/Pause Button */
     .nav-pill-group {
       display: flex;
       align-items: center;
@@ -377,10 +360,10 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.1);
     }
 
-    /* Circular Action Buttons (Share + Play/Pause) */
+    /* Circular Action Button (Play/Pause) */
     .circle-btn {
-      width: 56px;
-      height: 56px;
+      width: 58px;
+      height: 58px;
       border-radius: 999px;
       display: flex;
       align-items: center;
@@ -393,18 +376,6 @@
 
     .circle-btn:active {
       transform: scale(0.92);
-    }
-
-    /* Share Button (Dark Charcoal Glass + Thin White Border) */
-    .btn-share {
-      background: rgba(18, 18, 21, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #ffffff;
-    }
-
-    .btn-share:hover {
-      background: rgba(36, 36, 42, 0.88);
-      border-color: rgba(255, 255, 255, 0.42);
     }
 
     /* Play/Pause Button (Vibrant Crimson-Red Neon Gradient) */
@@ -458,7 +429,7 @@
     /* Toast Notification */
     .toast-banner {
       position: absolute;
-      top: 86px;
+      top: calc(86px + env(safe-area-inset-top, 0px));
       left: 50%;
       transform: translateX(-50%) translateY(-20px);
       z-index: 30;
@@ -625,7 +596,7 @@
     }
 
     .install-popup.show {
-      bottom: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     }
 
     .install-popup h3 {
@@ -665,14 +636,11 @@
   </style>
 </head>
 <body>
-  <!-- Ambient Background Glow for Desktop Viewports -->
-  <div class="ambient-backdrop" aria-hidden="true"></div>
-
-  <!-- Main Mobile Onboarding & Live Radio Container -->
+  <!-- Full-Screen Mobile & Desktop Live Radio Container -->
   <main class="app-shell" id="appShell" aria-label="BiharFM Live Radio">
     <!-- Subtle Status Toast -->
     <div class="toast-banner" id="toastBanner" role="status">
-      Share link ready!
+      Syncing live stream...
     </div>
 
     <!-- Fullscreen Hero Artwork Layer -->
@@ -812,7 +780,7 @@
       </div>
     </header>
 
-    <!-- Bottom Foreground Content & Play/Share Controls -->
+    <!-- Bottom Foreground Content & Play/Pause Control -->
     <section class="content-layer">
       <div class="text-block" id="textBlock">
         <div class="now-playing-kicker" id="slideKicker">BiharFM • Live Broadcast</div>
@@ -843,37 +811,13 @@
             type="button"
             class="dot-btn"
             data-slide="2"
-            aria-label="Slide 3: Instant WebRTC & Share"
+            aria-label="Slide 3: Instant WebRTC Stream"
             aria-selected="false"
           ></button>
         </div>
 
-        <!-- Right Side: ONLY Play/Pause and Share Buttons -->
+        <!-- Right Side: Play/Pause Button -->
         <div class="nav-pill-group">
-          <button
-            type="button"
-            class="circle-btn btn-share"
-            id="shareBtn"
-            aria-label="Share BiharFM"
-          >
-            <svg
-              width="21"
-              height="21"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="18" cy="5" r="3"></circle>
-              <circle cx="6" cy="12" r="3"></circle>
-              <circle cx="18" cy="19" r="3"></circle>
-              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-            </svg>
-          </button>
-
           <button
             type="button"
             class="circle-btn btn-play"
@@ -882,8 +826,8 @@
           >
             <svg
               id="playIcon"
-              width="24"
-              height="24"
+              width="25"
+              height="25"
               viewBox="0 0 24 24"
               fill="currentColor"
             >
@@ -891,8 +835,8 @@
             </svg>
             <svg
               id="pauseIcon"
-              width="24"
-              height="24"
+              width="25"
+              height="25"
               viewBox="0 0 24 24"
               fill="currentColor"
               style="display: none;"
@@ -947,7 +891,6 @@
     const playIcon = document.getElementById("playIcon");
     const pauseIcon = document.getElementById("pauseIcon");
     const songTitle = document.getElementById("songTitle");
-    const artistName = document.getElementById("artistName");
     const coverImg = document.getElementById("coverImg");
     const timeCounter = document.getElementById("timeCounter");
     const retryOverlay = document.getElementById("retryOverlay");
@@ -968,21 +911,21 @@
       },
       {
         kicker: "BiharFM • 24/7 Live Radio",
-        title: null, // Uses live track title when available
-        subtitle: null, // Uses live artist/subtitle when available
+        title: null,
+        subtitle: null,
         scale: "scale(1)",
         useLiveMeta: true
       },
       {
         kicker: "BiharFM • Vidofy Stream",
-        title: "Low-Latency Live<br />Audio & Share",
-        subtitle: "Real-time WebRTC audio powered by Vidofy. Tap Share to invite friends into the live session.",
+        title: "Low-Latency Live<br />Audio Stream",
+        subtitle: "Real-time WebRTC audio powered by Vidofy with instant stream sync and zero-lag playback.",
         scale: "scale(1.05)",
         useLiveMeta: false
       }
     ];
 
-    let currentSlide = 1; // Middle pill active by default
+    let currentSlide = 1;
     const textBlock = document.getElementById("textBlock");
     const slideKicker = document.getElementById("slideKicker");
     const slideSubtitle = document.getElementById("slideSubtitle");
@@ -1299,25 +1242,6 @@
       pauseIcon.style.display = "none";
     };
 
-    /* ================= SHARE BUTTON ================= */
-    document.getElementById("shareBtn").onclick = () => {
-      if (navigator.share) {
-        navigator.share({
-          title: "BiharFM Live",
-          text: "Listen BiharFM Live • Powered by Vidofy",
-          url: location.href
-        }).catch(() => {});
-      } else {
-        const tempInput = document.createElement("input");
-        tempInput.value = location.href;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand("copy");
-        document.body.removeChild(tempInput);
-        showToast("BiharFM link copied to clipboard!");
-      }
-    };
-
     /* ================= PWA INSTALL ================= */
     let deferredPrompt;
     const installPopup = document.getElementById("installPopup");
@@ -1348,4 +1272,3 @@
   </script>
 </body>
 </html>
-```
