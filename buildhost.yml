@@ -1,0 +1,1731 @@
+name: Build Bihar FM Studio APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        continue-on-error: true
+
+      - name: Verify Preinstalled Android SDK & Accept Licenses
+        run: |
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_HOME"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Initialize or Install Capacitor Project
+        run: |
+          if [ ! -f package.json ]; then
+            npm init -y
+          else
+            npm install --no-audit --no-fund || true
+          fi
+
+          npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+          CAP_BIN="./node_modules/.bin/cap"
+          if [ ! -x "$CAP_BIN" ]; then
+            echo "Capacitor CLI binary missing"
+            exit 1
+          fi
+
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
+            "$CAP_BIN" init "Bihar FM Studio" "com.biharfm.studio" --web-dir="dist"
+          fi
+
+          if [ ! -d android ]; then
+            "$CAP_BIN" add android
+          fi
+
+          mkdir -p dist
+          if [ ! -f dist/index.html ]; then
+            printf '<!doctype html><html><body>Bihar FM Studio</body></html>\n' > dist/index.html
+          fi
+
+      - name: Write Bihar FM Host HTML (FullScreen + Fast Artists + Crisp Art + HD Audio)
+        run: |
+          mkdir -p dist
+          cat << 'EOF' > dist/index.html
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+            <title>Bihar FM Studio</title>
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+            <style>
+              :root {
+                --bg: #09090b;
+                --accent: #ff2b2b;
+                --text: #f1f1f1;
+                --green: #00ff80;
+                --red: #ff4040;
+              }
+
+              * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+                user-select: none;
+                -webkit-user-drag: none;
+              }
+
+              html, body {
+                height: 100dvh;
+                width: 100vw;
+                overflow: hidden;
+                background: var(--bg);
+                color: var(--text);
+                font-family: "Poppins", sans-serif;
+                touch-action: manipulation;
+              }
+
+              header {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 56px;
+                background: #111114;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 14px;
+                z-index: 20;
+                box-shadow: 0 2px 10px #000;
+                font-weight: 700;
+                color: var(--accent);
+                font-size: 1.02rem;
+                letter-spacing: 0.5px;
+              }
+
+              .header-right {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                font-size: 0.82rem;
+                font-weight: 500;
+              }
+
+              #quality {
+                background: rgba(255,255,255,0.06);
+                border: 1px solid #26262c;
+                color: #eee;
+                padding: 4px 8px;
+                border-radius: 6px;
+                min-width: 92px;
+                text-align: center;
+              }
+
+              #listeners {
+                color: #ddd;
+                font-weight: 500;
+              }
+
+              #statusDot {
+                width: 13px;
+                height: 13px;
+                border-radius: 50%;
+                background: var(--red);
+                box-shadow: 0 0 10px var(--red);
+                position: relative;
+                flex-shrink: 0;
+              }
+
+              #statusDot.loading::after {
+                content: "";
+                position: absolute;
+                top: -5px;
+                left: -5px;
+                width: 23px;
+                height: 23px;
+                border: 2px solid rgba(255, 255, 255, 0.15);
+                border-top-color: var(--accent);
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+              }
+
+              @keyframes spin {
+                100% { transform: rotate(360deg); }
+              }
+
+              .host-mute-bar {
+                position: fixed;
+                top: 56px;
+                left: 86px;
+                right: 0;
+                height: 44px;
+                background: #101013;
+                border-bottom: 1px solid #1e1e24;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 10px;
+                gap: 8px;
+                z-index: 16;
+              }
+
+              .host-mute-label {
+                font-size: 0.76rem;
+                color: #a1a1aa;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
+
+              .host-top-actions {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-shrink: 0;
+              }
+
+              #syncListenersBtn {
+                background: #16232a;
+                border: 1px solid #234352;
+                color: #7de2ff;
+                padding: 6px 10px;
+                border-radius: 8px;
+                font-size: 0.74rem;
+                font-weight: 600;
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                cursor: pointer;
+                transition: 0.2s;
+                flex-shrink: 0;
+              }
+
+              #syncListenersBtn:active,
+              #syncListenersBtn.syncing {
+                background: #2db8da;
+                color: #000;
+              }
+
+              #hostMuteBtn {
+                background: #1d1d22;
+                border: 1px solid #2f2f38;
+                color: #f1f1f1;
+                padding: 6px 10px;
+                border-radius: 8px;
+                font-size: 0.74rem;
+                font-weight: 600;
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                cursor: pointer;
+                transition: 0.2s;
+                flex-shrink: 0;
+              }
+
+              #hostMuteBtn.muted {
+                background: var(--accent);
+                border-color: var(--accent);
+                color: #fff;
+              }
+
+              .sidebar {
+                position: fixed;
+                top: 56px;
+                bottom: 66px;
+                left: 0;
+                width: 86px;
+                background: #141418;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: space-evenly;
+                padding: 8px 0;
+                box-shadow: inset -1px 0 10px #000;
+                z-index: 15;
+              }
+
+              .sidebar button {
+                background: #1f1f26;
+                border: none;
+                color: var(--text);
+                width: 50px;
+                height: 50px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 17px;
+                cursor: pointer;
+                transition: 0.2s;
+              }
+
+              .sidebar button:hover {
+                background: var(--accent);
+                color: #000;
+              }
+
+              .sidebar input[type="range"] {
+                writing-mode: bt-lr;
+                -webkit-appearance: slider-vertical;
+                height: 86px;
+                width: 6px;
+                accent-color: var(--accent);
+              }
+
+              .sidebar select {
+                background: #1b1b22;
+                border: 1px solid #2c2c36;
+                color: #ddd;
+                padding: 6px 4px;
+                border-radius: 8px;
+                width: 72px;
+                font-size: 0.76rem;
+              }
+
+              main {
+                position: absolute;
+                top: 100px;
+                bottom: 66px;
+                left: 86px;
+                right: 0;
+                overflow-y: auto;
+                overflow-x: hidden;
+                padding: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                scroll-behavior: smooth;
+              }
+
+              .empty-msg {
+                margin: auto;
+                text-align: center;
+                color: #888;
+                font-size: 0.9rem;
+                padding: 20px;
+                line-height: 1.5;
+              }
+
+              .song {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                background: #141419;
+                border: 1px solid #23232b;
+                padding: 10px 12px;
+                border-radius: 12px;
+                transition: all 0.16s ease;
+                overflow: hidden;
+                cursor: pointer;
+                min-height: 84px;
+              }
+
+              .song:hover {
+                transform: translateY(-2px);
+                background: #1c1c24;
+                border-color: #343440;
+              }
+
+              .cover {
+                width: 64px;
+                height: 64px;
+                aspect-ratio: 1 / 1;
+                border-radius: 10px;
+                background: #1f1f26 center/cover no-repeat;
+                border: 1px solid #2d2d38;
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: #777;
+                font-size: 22px;
+                overflow: hidden;
+              }
+
+              .cover img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                image-rendering: auto;
+                display: block;
+              }
+
+              .meta {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                gap: 4px;
+              }
+
+              .title {
+                font-weight: 700;
+                font-size: 1rem;
+                color: #f5f5f5;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
+
+              .artist {
+                font-size: 0.85rem;
+                color: #b4b4be;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+              }
+
+              .live-badge {
+                background: var(--accent);
+                color: #fff;
+                padding: 5px 9px;
+                border-radius: 7px;
+                font-size: 0.72rem;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+                animation: badgePulse 1.2s infinite;
+                flex-shrink: 0;
+              }
+
+              @keyframes badgePulse {
+                0%, 100% { opacity: 1 }
+                50% { opacity: 0.45 }
+              }
+
+              .song.active {
+                border-left: 4px solid var(--accent);
+                border-color: rgba(255, 43, 43, 0.55);
+                background: #191416;
+              }
+
+              footer {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                height: 66px;
+                background: #111114;
+                display: flex;
+                align-items: center;
+                justify-content: space-around;
+                z-index: 20;
+                box-shadow: 0 -2px 10px #000;
+              }
+
+              .icon-btn {
+                background: #1a1a20;
+                width: 50px;
+                height: 50px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: var(--text);
+                cursor: pointer;
+                font-size: 18px;
+                transition: 0.2s;
+                border: none;
+              }
+
+              .icon-btn:hover {
+                background: var(--accent);
+                color: #000;
+              }
+
+              .live-btn {
+                background: #444;
+                width: 72px;
+                height: 72px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: #fff;
+                font-size: 20px;
+                position: relative;
+                cursor: pointer;
+                transition: 0.3s;
+                border: none;
+              }
+
+              .live-btn.active {
+                background: var(--accent);
+                box-shadow: 0 0 18px rgba(255, 43, 43, 0.7);
+              }
+
+              .live-btn.active::before {
+                content: "";
+                position: absolute;
+                width: 100%;
+                height: 100%;
+                border-radius: 50%;
+                background: rgba(255, 43, 43, 0.35);
+                animation: ripple 1.6s infinite;
+              }
+
+              @keyframes ripple {
+                0% { transform: scale(1); opacity: 1 }
+                100% { transform: scale(2); opacity: 0 }
+              }
+
+              ::-webkit-scrollbar {
+                width: 6px;
+              }
+              ::-webkit-scrollbar-thumb {
+                background: #333;
+                border-radius: 10px;
+              }
+
+              @media (max-width: 600px) {
+                .sidebar { width: 70px; }
+                .host-mute-bar { left: 70px; }
+                main { left: 70px; }
+                .cover { width: 60px; height: 60px; }
+                .live-btn { width: 68px; height: 68px; }
+                .sidebar button { width: 46px; height: 46px; }
+              }
+            </style>
+          </head>
+          <body>
+            <header>
+              Bihar FM Studio
+              <div class="header-right">
+                <div id="quality">Quality: 128 kbps</div>
+                <div id="listeners">Listeners: 0</div>
+                <div id="statusDot"></div>
+              </div>
+            </header>
+
+            <div class="host-mute-bar">
+              <span id="streamVolLabel" class="host-mute-label">Stream Vol: 80%</span>
+              <div class="host-top-actions">
+                <button id="syncListenersBtn" type="button" title="Connect & Sync All Online Listeners">
+                  <i class="fa-solid fa-arrows-rotate"></i>
+                  <span>Sync Listeners</span>
+                </button>
+                <button id="hostMuteBtn" type="button" title="Mute/Unmute Host Speaker Only">
+                  <i class="fa-solid fa-volume-high"></i>
+                  <span>Host Mute</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="sidebar">
+              <button id="prevBtn" title="Previous"><i class="fa-solid fa-backward"></i></button>
+              <button id="playPause" title="Play/Pause"><i class="fa-solid fa-play"></i></button>
+              <button id="nextBtn" title="Next"><i class="fa-solid fa-forward"></i></button>
+              <input id="seek" type="range" min="0" max="100" value="0" title="Seek" />
+              <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" title="Stream Volume" />
+              <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1" title="Speed" />
+              <select id="qualitySel" title="Audio Quality">
+                <option value="64000">Standard</option>
+                <option value="128000" selected>HD 128k</option>
+                <option value="192000">Studio 192k</option>
+              </select>
+            </div>
+
+            <main id="playlist">
+              <div class="empty-msg">Loading local songs...</div>
+            </main>
+
+            <footer>
+              <button id="rescanBtn" class="icon-btn" title="Rescan Local Songs"><i class="fa-solid fa-folder-open"></i></button>
+              <button id="goLive" class="live-btn" title="Go Live"><i class="fa-solid fa-broadcast-tower"></i></button>
+              <button id="micBtn" class="icon-btn" title="Mic"><i class="fa-solid fa-microphone"></i></button>
+              <button id="reconnectBtn" class="icon-btn" title="Reconnect"><i class="fa-solid fa-rotate-right"></i></button>
+            </footer>
+
+            <audio id="player" crossorigin="anonymous" preload="auto"></audio>
+
+            <script>
+              const WS_URL = "wss://fmconnector.onrender.com";
+              const { MusicScanner, LiveServiceControl } = window.Capacitor?.Plugins || {};
+
+              const statusDot = document.getElementById("statusDot");
+              const listenersEl = document.getElementById("listeners");
+              const qualityDisplay = document.getElementById("quality");
+              const qualitySel = document.getElementById("qualitySel");
+              const streamVolLabel = document.getElementById("streamVolLabel");
+              const syncListenersBtn = document.getElementById("syncListenersBtn");
+              const hostMuteBtn = document.getElementById("hostMuteBtn");
+              const rescanBtn = document.getElementById("rescanBtn");
+              const playlistEl = document.getElementById("playlist");
+              const prevBtn = document.getElementById("prevBtn");
+              const playPauseBtn = document.getElementById("playPause");
+              const nextBtn = document.getElementById("nextBtn");
+              const seek = document.getElementById("seek");
+              const volume = document.getElementById("volume");
+              const speed = document.getElementById("speed");
+              const goLiveBtn = document.getElementById("goLive");
+              const micBtn = document.getElementById("micBtn");
+              const reconnectBtn = document.getElementById("reconnectBtn");
+              const player = document.getElementById("player");
+
+              let ws = null;
+              let pcs = new Map();
+              let knownListeners = new Set();
+              let tracksMeta = [];
+              let currentIndex = -1;
+              let isLiveActive = false;
+              let hostMuted = false;
+              let streamVolume = 0.8;
+              let localStream = null;
+              let currentTrack = null;
+              let micStream = null;
+              let micEnabled = false;
+              let peerCount = 0;
+              let currentBitrate = parseInt(qualitySel.value, 10) || 128000;
+
+              let audioCtx = null;
+              let playerNode = null;
+              let musicGain = null;
+              let micGain = null;
+              let hostMonitorGain = null;
+              let streamDest = null;
+
+              function applyStreamVolume(val) {
+                const clamped = Math.max(0, Math.min(1, Number(val) || 0));
+                streamVolume = clamped;
+                volume.value = clamped.toFixed(2);
+                streamVolLabel.textContent = `Stream Vol: ${Math.round(clamped * 100)}%`;
+                if (musicGain) {
+                  musicGain.gain.value = micEnabled ? clamped * 0.12 : clamped;
+                }
+              }
+
+              window.addEventListener("hwVolumeChange", (e) => {
+                if (e?.detail && typeof e.detail.level === "number") {
+                  ensureAudioGraph();
+                  applyStreamVolume(e.detail.level);
+                }
+              });
+
+              function ensureAudioGraph() {
+                if (!audioCtx) {
+                  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                  audioCtx = new AudioContextClass({ latencyHint: "interactive", sampleRate: 48000 });
+                  playerNode = audioCtx.createMediaElementSource(player);
+                  musicGain = audioCtx.createGain();
+                  micGain = audioCtx.createGain();
+                  hostMonitorGain = audioCtx.createGain();
+                  streamDest = audioCtx.createMediaStreamDestination();
+
+                  musicGain.gain.value = micEnabled ? streamVolume * 0.12 : streamVolume;
+                  micGain.gain.value = 0.0;
+                  hostMonitorGain.gain.value = hostMuted ? 0.0 : 1.0;
+
+                  playerNode.connect(musicGain);
+                  musicGain.connect(hostMonitorGain);
+                  hostMonitorGain.connect(audioCtx.destination);
+                  musicGain.connect(streamDest);
+                  micGain.connect(streamDest);
+
+                  localStream = streamDest.stream;
+                  currentTrack = localStream.getAudioTracks()[0] || null;
+                }
+                if (audioCtx.state === "suspended") {
+                  audioCtx.resume().catch(() => {});
+                }
+              }
+
+              hostMuteBtn.onclick = () => {
+                hostMuted = !hostMuted;
+                ensureAudioGraph();
+                if (hostMonitorGain) {
+                  hostMonitorGain.gain.value = hostMuted ? 0.0 : 1.0;
+                }
+                player.muted = hostMuted;
+                if (hostMuted) {
+                  hostMuteBtn.classList.add("muted");
+                  hostMuteBtn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i><span>Host Muted</span>';
+                } else {
+                  hostMuteBtn.classList.remove("muted");
+                  hostMuteBtn.innerHTML = '<i class="fa-solid fa-volume-high"></i><span>Host Mute</span>';
+                }
+              };
+
+              async function syncAllListeners(forceReconnect = true) {
+                ensureAudioGraph();
+                syncListenersBtn.classList.add("syncing");
+                setTimeout(() => syncListenersBtn.classList.remove("syncing"), 700);
+
+                if (!ws || ws.readyState !== WebSocket.OPEN) {
+                  connectWS();
+                }
+
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ type: "register", role: "broadcaster" }));
+                  ws.send(JSON.stringify({ type: "sync-listeners" }));
+                  ws.send(JSON.stringify({ type: "request-listeners" }));
+                  ws.send(JSON.stringify({ type: "broadcaster-ready" }));
+                }
+
+                const targetIds = new Set([...knownListeners, ...pcs.keys()]);
+                for (const id of targetIds) {
+                  if (!id) continue;
+                  try {
+                    await makePeer(id, forceReconnect);
+                  } catch (e) {}
+                }
+
+                peerCount = Math.max(peerCount, targetIds.size);
+                updateListenersUI();
+                sendCurrentMetadata();
+              }
+
+              syncListenersBtn.onclick = () => {
+                syncAllListeners(true);
+              };
+
+              async function autoScanLocalSongs() {
+                playlistEl.innerHTML = `<div class="empty-msg">Loading songs &amp; artists...</div>`;
+                tracksMeta = [];
+                currentIndex = -1;
+
+                try {
+                  if (!MusicScanner || typeof MusicScanner.scanAllSongs !== "function") {
+                    playlistEl.innerHTML = `<div class="empty-msg">Native MusicScanner ready on Android APK.</div>`;
+                    return;
+                  }
+                  const res = await MusicScanner.scanAllSongs();
+                  const list = Array.isArray(res?.songs) ? res.songs : [];
+                  if (!list.length) {
+                    playlistEl.innerHTML = `<div class="empty-msg">No songs found (recordings excluded). Tap rescan.</div>`;
+                    return;
+                  }
+                  tracksMeta = list.map((s, idx) => ({
+                    id: s.id || String(idx),
+                    title: s.title || "Unknown Track",
+                    artist: s.artist || "Unknown Artist",
+                    album: s.album || "",
+                    url: s.url,
+                    cover: s.cover || ""
+                  }));
+                  renderPlaylist();
+                } catch (err) {
+                  const msg = err?.message || "Allow Music & Audio permission in App Settings, then tap rescan.";
+                  playlistEl.innerHTML = `<div class="empty-msg">${escapeHtml(msg)}</div>`;
+                }
+              }
+
+              function renderPlaylist() {
+                const frag = document.createDocumentFragment();
+                tracksMeta.forEach((track, idx) => {
+                  const item = document.createElement("div");
+                  item.className = "song" + (idx === currentIndex ? " active" : "");
+                  item.dataset.index = idx;
+
+                  const cover = document.createElement("div");
+                  cover.className = "cover";
+                  if (track.cover) {
+                    const img = document.createElement("img");
+                    img.src = track.cover;
+                    img.alt = track.title;
+                    img.loading = "eager";
+                    img.decoding = "async";
+                    img.onerror = () => {
+                      img.remove();
+                      cover.innerHTML = '<i class="fa-solid fa-music"></i>';
+                    };
+                    cover.appendChild(img);
+                  } else {
+                    cover.innerHTML = '<i class="fa-solid fa-music"></i>';
+                  }
+
+                  const meta = document.createElement("div");
+                  meta.className = "meta";
+
+                  const title = document.createElement("div");
+                  title.className = "title";
+                  title.textContent = track.title;
+
+                  const artist = document.createElement("div");
+                  artist.className = "artist";
+                  artist.textContent = track.artist;
+
+                  meta.appendChild(title);
+                  meta.appendChild(artist);
+                  item.appendChild(cover);
+                  item.appendChild(meta);
+
+                  item.addEventListener("click", () => playSong(idx));
+                  frag.appendChild(item);
+                });
+
+                playlistEl.innerHTML = "";
+                playlistEl.appendChild(frag);
+                if (currentIndex >= 0) updateLiveBadge(currentIndex);
+              }
+
+              rescanBtn.onclick = () => autoScanLocalSongs();
+              window.addEventListener("DOMContentLoaded", () => {
+                autoScanLocalSongs();
+                connectWS();
+              });
+
+              document.addEventListener("visibilitychange", () => {
+                if (audioCtx && audioCtx.state === "suspended") {
+                  audioCtx.resume().catch(() => {});
+                }
+                if (isLiveActive && (!ws || ws.readyState === WebSocket.CLOSED)) {
+                  connectWS();
+                }
+              });
+
+              function connectWS() {
+                if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+                ws = new WebSocket(WS_URL);
+                setStatusLoading(true);
+
+                ws.onopen = () => {
+                  setStatusConnected(true);
+                  ws.send(JSON.stringify({ type: "register", role: "broadcaster" }));
+                  ws.send(JSON.stringify({ type: "sync-listeners" }));
+                  ws.send(JSON.stringify({ type: "request-listeners" }));
+                  if (isLiveActive) {
+                    for (const id of Array.from(pcs.keys())) {
+                      makePeer(id, true).catch(() => {});
+                    }
+                    sendCurrentMetadata();
+                  }
+                };
+
+                ws.onclose = () => {
+                  setStatusConnected(false);
+                  setTimeout(connectWS, 2000);
+                };
+
+                ws.onerror = () => setStatusConnected(false);
+
+                ws.onmessage = async (evt) => {
+                  try {
+                    const msg = JSON.parse(evt.data);
+                    await handleWSMessage(msg);
+                  } catch (e) {}
+                };
+              }
+
+              function ingestListenerIds(ids) {
+                if (!Array.isArray(ids)) return;
+                let added = false;
+                for (const rawId of ids) {
+                  const id = typeof rawId === "string" ? rawId : rawId?.id;
+                  if (id && !knownListeners.has(id)) {
+                    knownListeners.add(id);
+                    added = true;
+                  }
+                }
+                if (added || ids.length > 0) {
+                  peerCount = Math.max(peerCount, knownListeners.size);
+                  updateListenersUI();
+                }
+                if (isLiveActive) {
+                  for (const id of knownListeners) {
+                    makePeer(id, false).catch(() => {});
+                  }
+                }
+              }
+
+              async function handleWSMessage(msg) {
+                if (!msg.type) return;
+                if (msg.type === "listeners-list" || msg.type === "active-listeners" || msg.type === "synced-listeners") {
+                  ingestListenerIds(msg.listeners || msg.ids || msg.payload || []);
+                } else if (msg.type === "listener-joined") {
+                  if (msg.id) knownListeners.add(msg.id);
+                  peerCount = Math.max(peerCount + 1, knownListeners.size);
+                  updateListenersUI();
+                  if (msg.id && isLiveActive) await makePeer(msg.id, false);
+                } else if (msg.type === "peer-left") {
+                  if (msg.id) knownListeners.delete(msg.id);
+                  peerCount = Math.max(0, Math.min(peerCount - 1, knownListeners.size || Math.max(0, peerCount - 1)));
+                  updateListenersUI();
+                  if (msg.id && pcs.has(msg.id)) {
+                    try { pcs.get(msg.id).close(); } catch (e) {}
+                    pcs.delete(msg.id);
+                  }
+                } else if (msg.type === "answer") {
+                  const pc = pcs.get(msg.from);
+                  if (pc && msg.payload) await pc.setRemoteDescription(msg.payload).catch(() => {});
+                } else if (msg.type === "candidate") {
+                  const pc = pcs.get(msg.from);
+                  if (pc && msg.payload) try { await pc.addIceCandidate(msg.payload); } catch (e) {}
+                }
+              }
+
+              function updateListenersUI() {
+                listenersEl.textContent = `Listeners: ${peerCount}`;
+              }
+              function setStatusLoading(flag) {
+                statusDot.classList.toggle("loading", !!flag);
+              }
+              function setStatusConnected(connected) {
+                setStatusLoading(false);
+                if (connected) {
+                  statusDot.style.background = "var(--green)";
+                  statusDot.style.boxShadow = "0 0 10px var(--green)";
+                } else {
+                  statusDot.style.background = "var(--red)";
+                  statusDot.style.boxShadow = "0 0 10px var(--red)";
+                }
+              }
+
+              reconnectBtn.onclick = () => {
+                setStatusLoading(true);
+                setStatusConnected(false);
+                if (ws) try { ws.close(); } catch (e) {}
+                setTimeout(connectWS, 900);
+              };
+
+              playPauseBtn.addEventListener("click", async () => {
+                if (!tracksMeta.length) return;
+                if (!player.src) {
+                  await playSong(currentIndex >= 0 ? currentIndex : 0);
+                  return;
+                }
+                ensureAudioGraph();
+                if (player.paused) {
+                  await player.play();
+                  playPauseBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+                } else {
+                  player.pause();
+                  playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                }
+              });
+
+              prevBtn.onclick = () => {
+                if (!tracksMeta.length) return;
+                playSong(currentIndex > 0 ? currentIndex - 1 : tracksMeta.length - 1);
+              };
+
+              nextBtn.onclick = () => {
+                if (!tracksMeta.length) return;
+                playSong((currentIndex + 1) % tracksMeta.length);
+              };
+
+              seek.oninput = () => {
+                if (player.duration) player.currentTime = (seek.value / 100) * player.duration;
+              };
+
+              player.ontimeupdate = () => {
+                if (player.duration) seek.value = (player.currentTime / player.duration) * 100;
+              };
+
+              player.onended = () => {
+                if (tracksMeta.length) {
+                  playSong((currentIndex + 1) % tracksMeta.length);
+                } else {
+                  playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                }
+              };
+
+              player.onerror = () => {
+                if (tracksMeta.length > 1) {
+                  setTimeout(() => playSong((currentIndex + 1) % tracksMeta.length), 600);
+                }
+              };
+
+              volume.oninput = () => {
+                ensureAudioGraph();
+                applyStreamVolume(volume.value);
+              };
+              speed.oninput = () => { player.playbackRate = speed.value; };
+
+              qualitySel.onchange = (e) => {
+                currentBitrate = parseInt(e.target.value, 10) || 128000;
+                qualityDisplay.textContent = `Quality: ${Math.round(currentBitrate / 1000)} kbps`;
+                setAllSendersBitrate(currentBitrate);
+              };
+
+              async function playSong(i) {
+                const meta = tracksMeta[i];
+                if (!meta) return;
+                currentIndex = i;
+                ensureAudioGraph();
+
+                player.src = window.Capacitor?.convertFileSrc ? window.Capacitor.convertFileSrc(meta.url) : meta.url;
+                try {
+                  await player.play();
+                  playPauseBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+                } catch (err) {}
+
+                document.querySelectorAll(".song").forEach(el => el.classList.remove("active"));
+                const el = playlistEl.querySelector(`.song[data-index="${i}"]`);
+                if (el) {
+                  el.classList.add("active");
+                  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }
+
+                updateLiveBadge(i);
+                await updateAllPeersTrack();
+                sendCurrentMetadata();
+
+                if (isLiveActive && LiveServiceControl?.startLiveService) {
+                  LiveServiceControl.startLiveService({ title: meta.title, artist: meta.artist }).catch(() => {});
+                }
+              }
+
+              function sendCurrentMetadata() {
+                const meta = tracksMeta[currentIndex];
+                if (!meta || !ws || ws.readyState !== WebSocket.OPEN) return;
+                ws.send(JSON.stringify({
+                  type: "metadata",
+                  payload: {
+                    title: meta.title || "Unknown",
+                    artist: meta.artist || "Unknown Artist",
+                    cover: meta.cover || ""
+                  }
+                }));
+              }
+
+              function updateLiveBadge(i) {
+                document.querySelectorAll(".song .live-badge").forEach(n => n.remove());
+                const el = playlistEl.querySelector(`.song[data-index="${i}"]`);
+                if (!el) return;
+                const badge = document.createElement("div");
+                badge.className = "live-badge";
+                badge.textContent = "LIVE";
+                el.appendChild(badge);
+              }
+
+              micBtn.onclick = async () => {
+                ensureAudioGraph();
+                if (!micEnabled) {
+                  try {
+                    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const micSrc = audioCtx.createMediaStreamSource(micStream);
+                    micSrc.connect(micGain);
+                    musicGain.gain.value = streamVolume * 0.12;
+                    micGain.gain.value = 1.0;
+                    micEnabled = true;
+                    micBtn.style.background = "var(--green)";
+                    micBtn.style.color = "#000";
+                  } catch (e) {
+                    alert("Mic access denied");
+                  }
+                } else {
+                  if (micStream) micStream.getTracks().forEach(t => t.stop());
+                  micStream = null;
+                  micEnabled = false;
+                  musicGain.gain.value = streamVolume;
+                  micGain.gain.value = 0.0;
+                  micBtn.style.background = "";
+                  micBtn.style.color = "";
+                }
+              };
+
+              async function makePeer(id, forceRecreate = false) {
+                if (!id) return;
+                knownListeners.add(id);
+                if (pcs.has(id)) {
+                  const existing = pcs.get(id);
+                  if (forceRecreate) {
+                    try { existing.close(); } catch (e) {}
+                    pcs.delete(id);
+                  } else {
+                    try {
+                      if (existing.iceConnectionState === "closed" || existing.connectionState === "closed") pcs.delete(id);
+                      else return;
+                    } catch (e) {
+                      pcs.delete(id);
+                    }
+                  }
+                }
+
+                const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+                pcs.set(id, pc);
+                try { if (currentTrack && localStream) pc.addTrack(currentTrack, localStream); } catch (e) {}
+
+                pc.onicecandidate = e => {
+                  if (e.candidate && ws?.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: "candidate", target: id, payload: e.candidate }));
+                  }
+                };
+
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                if (ws?.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ type: "offer", target: id, payload: pc.localDescription }));
+                }
+                setAllSendersBitrate(currentBitrate);
+              }
+
+              async function updateAllPeersTrack() {
+                if (!currentTrack) return;
+                for (const [id, pc] of pcs.entries()) {
+                  const sender = pc.getSenders().find(s => s.track?.kind === "audio");
+                  if (sender) {
+                    try {
+                      await sender.replaceTrack(currentTrack);
+                      await setSenderBitrate(sender, currentBitrate);
+                    } catch (e) {
+                      try { await makePeer(id, true); } catch (err) {}
+                    }
+                  } else {
+                    try { pc.addTrack(currentTrack, localStream); } catch (e) {}
+                  }
+                }
+              }
+
+              async function setAllSendersBitrate(bitrate) {
+                for (const pc of pcs.values()) {
+                  const sender = pc.getSenders().find(s => s.track?.kind === "audio");
+                  if (sender) await setSenderBitrate(sender, bitrate);
+                }
+              }
+
+              async function setSenderBitrate(sender, bitrate) {
+                if (!sender || !sender.getParameters) return;
+                try {
+                  const p = sender.getParameters();
+                  if (!p.encodings) p.encodings = [{}];
+                  p.encodings[0].maxBitrate = parseInt(bitrate, 10);
+                  await sender.setParameters(p);
+                } catch (e) {}
+              }
+
+              goLiveBtn.onclick = async () => {
+                const nextActive = !isLiveActive;
+                if (nextActive) {
+                  if (!tracksMeta.length) {
+                    alert("No local songs scanned yet");
+                    return;
+                  }
+                  isLiveActive = true;
+                  goLiveBtn.classList.add("active");
+                  await startBroadcast();
+                } else {
+                  isLiveActive = false;
+                  goLiveBtn.classList.remove("active");
+                  stopBroadcast();
+                }
+              };
+
+              async function startBroadcast() {
+                const meta = tracksMeta[currentIndex >= 0 ? currentIndex : 0];
+                if (LiveServiceControl?.startLiveService) {
+                  LiveServiceControl.startLiveService({
+                    title: meta?.title || "Bihar FM Live",
+                    artist: meta?.artist || "Live Studio"
+                  }).catch(() => {});
+                }
+                await playSong(currentIndex === -1 ? 0 : currentIndex);
+                if (ws?.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ type: "sync-listeners" }));
+                  ws.send(JSON.stringify({ type: "request-listeners" }));
+                }
+                const targetIds = new Set([...knownListeners, ...pcs.keys()]);
+                for (const id of targetIds) {
+                  try { await makePeer(id, false); } catch (e) {}
+                }
+              }
+
+              function stopBroadcast() {
+                if (LiveServiceControl?.stopLiveService) {
+                  LiveServiceControl.stopLiveService().catch(() => {});
+                }
+                for (const [, pc] of pcs.entries()) {
+                  try { pc.close(); } catch (e) {}
+                }
+                updateListenersUI();
+              }
+
+              function escapeHtml(str) {
+                return String(str).replace(/[&<>"']/g, m => ({
+                  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+                }[m]));
+              }
+
+              window.addEventListener("beforeunload", () => {
+                try { ws?.close(); } catch (e) {}
+                pcs.forEach(pc => { try { pc.close(); } catch (e) {} });
+              });
+            </script>
+          </body>
+          </html>
+          EOF
+
+      - name: Write Capacitor Native Plugins & Background Broadcast Service
+        run: |
+          MAIN_ACTIVITY_JAVA=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          PKG_DIR=$(dirname "$MAIN_ACTIVITY_JAVA")
+          PKG_NAME=$(grep -oE '^package [a-zA-Z0-9_.]+' "$MAIN_ACTIVITY_JAVA" | awk '{print $2}')
+
+          cat << EOF > "$PKG_DIR/MusicScannerPlugin.java"
+          package $PKG_NAME;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.ContentResolver;
+          import android.content.ContentUris;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.media.MediaMetadataRetriever;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.ByteArrayOutputStream;
+          import java.util.ArrayList;
+          import java.util.HashMap;
+          import java.util.List;
+          import java.util.Map;
+
+          @CapacitorPlugin(name = "MusicScanner")
+          public class MusicScannerPlugin extends Plugin {
+              public static final int AUDIO_REQ_CODE = 7701;
+              private static PluginCall pendingScanCall = null;
+              private static MusicScannerPlugin activeInstance = null;
+
+              @Override
+              public void load() {
+                  activeInstance = this;
+              }
+
+              private String[] requiredAudioPermissions() {
+                  List<String> perms = new ArrayList<>();
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      perms.add(Manifest.permission.READ_MEDIA_AUDIO);
+                  } else {
+                      perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+                  }
+                  return perms.toArray(new String[0]);
+              }
+
+              private boolean hasAudioPermission() {
+                  for (String p : requiredAudioPermissions()) {
+                      if (ContextCompat.checkSelfPermission(getContext(), p) == PackageManager.PERMISSION_GRANTED) {
+                          return true;
+                      }
+                  }
+                  return false;
+              }
+
+              @PluginMethod
+              public void scanAllSongs(PluginCall call) {
+                  if (hasAudioPermission()) {
+                      fetchSongs(call);
+                      return;
+                  }
+                  Activity act = getActivity();
+                  if (act != null) {
+                      pendingScanCall = call;
+                      ActivityCompat.requestPermissions(act, requiredAudioPermissions(), AUDIO_REQ_CODE);
+                  } else {
+                      fetchSongs(call);
+                  }
+              }
+
+              public static void onActivityPermissionResult(int requestCode, int[] grantResults) {
+                  if (requestCode != AUDIO_REQ_CODE) return;
+                  PluginCall call = pendingScanCall;
+                  pendingScanCall = null;
+                  if (call == null || activeInstance == null) return;
+                  activeInstance.fetchSongs(call);
+              }
+
+              private boolean isRecordingOrNonSong(String text) {
+                  if (text == null || text.isEmpty()) return false;
+                  String t = text.toLowerCase();
+                  return t.contains("call_rec")
+                      || t.contains("call recording")
+                      || t.contains("call_recording")
+                      || t.contains("record_call")
+                      || t.contains("recording")
+                      || t.contains("recordings")
+                      || t.contains("sound_recorder")
+                      || t.contains("voicerecorder")
+                      || t.contains("voice recorder")
+                      || t.contains("whatsapp")
+                      || t.contains("ptt-")
+                      || t.contains("voicemail")
+                      || t.contains("cubeacr")
+                      || t.contains("/acr/")
+                      || t.contains("phone record")
+                      || t.contains("rec_");
+              }
+
+              private Map<Long, String[]> loadAlbumLookup(ContentResolver resolver) {
+                  Map<Long, String[]> map = new HashMap<>();
+                  try {
+                      String[] proj = {
+                          MediaStore.Audio.Albums._ID,
+                          MediaStore.Audio.Albums.ARTIST,
+                          MediaStore.Audio.Albums.ALBUM_ART
+                      };
+                      Cursor c = resolver.query(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, proj, null, null, null);
+                      if (c != null) {
+                          int idCol = c.getColumnIndex(MediaStore.Audio.Albums._ID);
+                          int artCol = c.getColumnIndex(MediaStore.Audio.Albums.ARTIST);
+                          int imgCol = c.getColumnIndex(MediaStore.Audio.Albums.ALBUM_ART);
+                          while (c.moveToNext()) {
+                              long aid = idCol >= 0 ? c.getLong(idCol) : 0;
+                              String aArtist = artCol >= 0 ? c.getString(artCol) : "";
+                              String aPath = imgCol >= 0 ? c.getString(imgCol) : "";
+                              if (aid > 0) {
+                                  map.put(aid, new String[]{
+                                      aArtist != null ? aArtist : "",
+                                      aPath != null ? aPath : ""
+                                  });
+                              }
+                          }
+                          c.close();
+                      }
+                  } catch (Exception ignored) {}
+                  return map;
+              }
+
+              private String resolveCrispCoverArt(ContentResolver resolver, String albumPath, Uri contentUri, int decodedCount) {
+                  if (albumPath != null && !albumPath.trim().isEmpty()) {
+                      java.io.File f = new java.io.File(albumPath.trim());
+                      if (f.exists() && f.length() > 0) {
+                          return Uri.fromFile(f).toString();
+                      }
+                  }
+
+                  if (decodedCount < 35) {
+                      MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                      try {
+                          retriever.setDataSource(getContext(), contentUri);
+                          byte[] art = retriever.getEmbeddedPicture();
+                          if (art != null && art.length > 0) {
+                              Bitmap bmp = BitmapFactory.decodeByteArray(art, 0, art.length);
+                              if (bmp != null) {
+                                  Bitmap scaled = Bitmap.createScaledBitmap(bmp, 256, 256, true);
+                                  ByteArrayOutputStream out = new ByteArrayOutputStream();
+                                  scaled.compress(Bitmap.CompressFormat.JPEG, 88, out);
+                                  return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                              }
+                          }
+                      } catch (Exception ignored) {
+                      } finally {
+                          try { retriever.release(); } catch (Exception ignored) {}
+                      }
+                  }
+                  return "";
+              }
+
+              private void fetchSongs(PluginCall call) {
+                  new Thread(() -> {
+                      JSArray songList = new JSArray();
+                      try {
+                          ContentResolver resolver = getContext().getContentResolver();
+                          Map<Long, String[]> albumLookup = loadAlbumLookup(resolver);
+                          Uri uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+                          String[] projection = {
+                              MediaStore.Audio.Media._ID,
+                              MediaStore.Audio.Media.TITLE,
+                              MediaStore.Audio.Media.ARTIST,
+                              MediaStore.Audio.Media.ALBUM,
+                              MediaStore.Audio.Media.ALBUM_ID,
+                              MediaStore.Audio.Media.DISPLAY_NAME,
+                              MediaStore.Audio.Media.DURATION,
+                              MediaStore.Audio.Media.IS_MUSIC
+                          };
+
+                          String sortOrder = MediaStore.Audio.Media._ID + " DESC";
+                          Cursor cursor = resolver.query(uri, projection, null, null, sortOrder);
+
+                          if (cursor != null) {
+                              int idCol = cursor.getColumnIndex(MediaStore.Audio.Media._ID);
+                              int titleCol = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE);
+                              int artistCol = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST);
+                              int albumCol = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+                              int albumIdCol = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID);
+                              int nameCol = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME);
+                              int durCol = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION);
+                              int musicCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_MUSIC);
+
+                              int decodedCovers = 0;
+
+                              while (cursor.moveToNext()) {
+                                  long id = idCol >= 0 ? cursor.getLong(idCol) : 0;
+                                  String title = titleCol >= 0 ? cursor.getString(titleCol) : null;
+                                  String artist = artistCol >= 0 ? cursor.getString(artistCol) : null;
+                                  String album = albumCol >= 0 ? cursor.getString(albumCol) : null;
+                                  long albumId = albumIdCol >= 0 ? cursor.getLong(albumIdCol) : 0;
+                                  String displayName = nameCol >= 0 ? cursor.getString(nameCol) : null;
+                                  long duration = durCol >= 0 ? cursor.getLong(durCol) : 0;
+                                  int isMusic = musicCol >= 0 ? cursor.getInt(musicCol) : 1;
+
+                                  if (isMusic == 0) {
+                                      continue;
+                                  }
+
+                                  if (duration > 0 && duration < 20000) {
+                                      continue;
+                                  }
+
+                                  String combined = (title != null ? title : "") + " "
+                                      + (artist != null ? artist : "") + " "
+                                      + (album != null ? album : "") + " "
+                                      + (displayName != null ? displayName : "");
+
+                                  if (isRecordingOrNonSong(combined)) {
+                                      continue;
+                                  }
+
+                                  String[] albumInfo = albumLookup.get(albumId);
+                                  String albumArtist = albumInfo != null ? albumInfo[0] : "";
+                                  String albumArtPath = albumInfo != null ? albumInfo[1] : "";
+
+                                  Uri contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+                                  String cover = resolveCrispCoverArt(resolver, albumArtPath, contentUri, decodedCovers);
+                                  if (!cover.isEmpty() && cover.startsWith("data:image")) {
+                                      decodedCovers++;
+                                  }
+
+                                  String cleanTitle = (title != null && !title.trim().isEmpty())
+                                      ? title.trim()
+                                      : ((displayName != null && !displayName.trim().isEmpty())
+                                          ? displayName.replaceFirst("\\\\.[^.]+$", "")
+                                          : "Unknown Track");
+
+                                  String cleanArtist = "";
+                                  if (artist != null && !artist.trim().isEmpty() && !"<unknown>".equalsIgnoreCase(artist.trim())) {
+                                      cleanArtist = artist.trim();
+                                  } else if (!albumArtist.trim().isEmpty() && !"<unknown>".equalsIgnoreCase(albumArtist.trim())) {
+                                      cleanArtist = albumArtist.trim();
+                                  } else if (album != null && !album.trim().isEmpty() && !"<unknown>".equalsIgnoreCase(album.trim())) {
+                                      cleanArtist = album.trim();
+                                  } else {
+                                      cleanArtist = "Bihar FM Artist";
+                                  }
+
+                                  JSObject item = new JSObject();
+                                  item.put("id", String.valueOf(id));
+                                  item.put("title", cleanTitle);
+                                  item.put("artist", cleanArtist);
+                                  item.put("album", album != null ? album : "");
+                                  item.put("url", contentUri.toString());
+                                  item.put("cover", cover);
+                                  songList.put(item);
+                              }
+                              cursor.close();
+                          }
+
+                          JSObject ret = new JSObject();
+                          ret.put("songs", songList);
+                          call.resolve(ret);
+                      } catch (Exception e) {
+                          call.reject("Allow Music & Audio permission in App Settings, then tap rescan.");
+                      }
+                  }).start();
+              }
+          }
+          EOF
+
+          cat << EOF > "$PKG_DIR/LiveBroadcastService.java"
+          package $PKG_NAME;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.wifi.WifiManager;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+
+          public class LiveBroadcastService extends Service {
+              private static final String CHANNEL_ID = "bihar_fm_live_channel";
+              private PowerManager.WakeLock wakeLock;
+              private WifiManager.WifiLock wifiLock;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannel();
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  if (pm != null) {
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BiharFM::LiveWakeLock");
+                      wakeLock.acquire();
+                  }
+                  WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                  if (wm != null) {
+                      wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BiharFM::LiveWifiLock");
+                      wifiLock.acquire();
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String title = intent != null && intent.hasExtra("title") ? intent.getStringExtra("title") : "Bihar FM Studio";
+                  String artist = intent != null && intent.hasExtra("artist") ? intent.getStringExtra("artist") : "Live Broadcast";
+
+                  Intent openIntent = new Intent(this, MainActivity.class);
+                  openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent pi = PendingIntent.getActivity(this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE);
+
+                  Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setContentTitle("LIVE: " + title)
+                      .setContentText(artist)
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentIntent(pi)
+                      .setOngoing(true)
+                      .build();
+
+                  startForeground(101, n);
+                  return START_STICKY;
+              }
+
+              @Override
+              public void onTaskRemoved(Intent rootIntent) {
+                  super.onTaskRemoved(rootIntent);
+                  Intent restart = new Intent(getApplicationContext(), LiveBroadcastService.class);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      getApplicationContext().startForegroundService(restart);
+                  } else {
+                      getApplicationContext().startService(restart);
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+                  if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              private void createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CHANNEL_ID, "Bihar FM Live Stream", NotificationManager.IMPORTANCE_LOW
+                      );
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+              }
+          }
+          EOF
+
+          cat << EOF > "$MAIN_ACTIVITY_JAVA"
+          package $PKG_NAME;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.media.AudioManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.KeyEvent;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowManager;
+          import androidx.annotation.NonNull;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.util.Locale;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(MusicScannerPlugin.class);
+                  registerPlugin(LiveServiceControlPlugin.class);
+                  super.onCreate(savedInstanceState);
+                  setVolumeControlStream(AudioManager.STREAM_MUSIC);
+                  applyImmersiveFullScreen();
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  applyImmersiveFullScreen();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      applyImmersiveFullScreen();
+                  }
+              }
+
+              private void applyImmersiveFullScreen() {
+                  Window window = getWindow();
+                  if (window == null) return;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      window.getAttributes().layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                  }
+                  window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                  window.setStatusBarColor(Color.TRANSPARENT);
+                  window.setNavigationBarColor(Color.TRANSPARENT);
+                  WindowCompat.setDecorFitsSystemWindows(window, false);
+                  View decorView = window.getDecorView();
+                  WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decorView);
+                  if (controller != null) {
+                      controller.hide(WindowInsetsCompat.Type.systemBars());
+                      controller.setSystemBarsBehavior(
+                          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                      );
+                  }
+              }
+
+              @Override
+              public boolean dispatchKeyEvent(KeyEvent event) {
+                  int keyCode = event.getKeyCode();
+                  if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                      boolean handled = super.dispatchKeyEvent(event);
+                      if (event.getAction() == KeyEvent.ACTION_UP) {
+                          syncHardwareVolumeToWeb();
+                      }
+                      return handled;
+                  }
+                  return super.dispatchKeyEvent(event);
+              }
+
+              private void syncHardwareVolumeToWeb() {
+                  AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                  if (am == null || getBridge() == null || getBridge().getWebView() == null) return;
+                  int current = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                  int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                  float level = max > 0 ? ((float) current / (float) max) : 0.8f;
+                  final String js = String.format(
+                      Locale.US,
+                      "window.dispatchEvent(new CustomEvent('hwVolumeChange',{detail:{level:%.3f}}));",
+                      level
+                  );
+                  getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+              }
+
+              @Override
+              public void onBackPressed() {
+                  moveTaskToBack(true);
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  MusicScannerPlugin.onActivityPermissionResult(requestCode, grantResults);
+              }
+
+              @CapacitorPlugin(name = "LiveServiceControl")
+              public static class LiveServiceControlPlugin extends Plugin {
+                  @PluginMethod
+                  public void startLiveService(PluginCall call) {
+                      Intent intent = new Intent(getContext(), LiveBroadcastService.class);
+                      intent.putExtra("title", call.getString("title", "Bihar FM Live"));
+                      intent.putExtra("artist", call.getString("artist", "Live Studio"));
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          getContext().startForegroundService(intent);
+                      } else {
+                          getContext().startService(intent);
+                      }
+                      call.resolve();
+                  }
+
+                  @PluginMethod
+                  public void stopLiveService(PluginCall call) {
+                      Intent intent = new Intent(getContext(), LiveBroadcastService.class);
+                      getContext().stopService(intent);
+                      call.resolve();
+                  }
+              }
+          }
+          EOF
+
+          python3 - << 'PY'
+          from pathlib import Path
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />'
+          ]
+          for p in perms:
+              if p not in xml:
+                  xml = xml.replace("<application", p + "\n    <application", 1)
+
+          service_tag = '<service android:name=".LiveBroadcastService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
+          if service_tag not in xml:
+              xml = xml.replace("</application>", "    " + service_tag + "\n    </application>", 1)
+
+          manifest_path.write_text(xml, encoding="utf-8")
+          PY
+
+      - name: Sync Capacitor & Build Debug APK
+        run: |
+          ./node_modules/.bin/cap sync android
+          cat << 'INIT_EOF' > /tmp/maven-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                      maven { url = uri("https://repo1.maven.org/maven2/") }
+                      google()
+                      mavenCentral()
+                  }
+              }
+              repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  maven { url = uri("https://repo1.maven.org/maven2/") }
+                  google()
+                  mavenCentral()
+              }
+          }
+          INIT_EOF
+
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --init-script /tmp/maven-mirror.gradle --no-daemon
+
+      - name: Upload Bihar FM Host APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bihar-fm-studio-host-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

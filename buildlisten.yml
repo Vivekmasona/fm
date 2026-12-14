@@ -1,0 +1,1900 @@
+name: Build BiharFM Live Radio APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        continue-on-error: true
+
+      - name: Verify Preinstalled Android SDK & Accept Licenses
+        run: |
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_HOME"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Initialize or Install Capacitor Project
+        run: |
+          if [ ! -f package.json ]; then
+            npm init -y
+          else
+            npm install --no-audit --no-fund || true
+          fi
+
+          npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+          CAP_BIN="./node_modules/.bin/cap"
+          if [ ! -x "$CAP_BIN" ]; then
+            echo "Capacitor CLI binary missing"
+            exit 1
+          fi
+
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
+            "$CAP_BIN" init "BiharFM Live Radio" "com.biharfm.radio" --web-dir="dist"
+          fi
+
+          if [ ! -d android ]; then
+            "$CAP_BIN" add android
+          fi
+
+          mkdir -p dist
+
+      - name: Write BiharFM Live Radio HTML (Bordered Dev Pill + Fullscreen No-Status-Bar + Ripple PiP)
+        run: |
+          mkdir -p dist
+          cat << 'EOF' > dist/index.html
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+            <title>BiharFM Live Radio</title>
+            <link rel="manifest" href="manifest.json" />
+            <link rel="apple-touch-icon" href="192.png" />
+            <link rel="preconnect" href="wss://fmconnector.onrender.com" />
+            <link rel="preload" as="image" href="1000299222.jpg" />
+            <style>
+              * {
+                box-sizing: border-box;
+                -webkit-tap-highlight-color: transparent;
+              }
+
+              html, body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+                background-color: #09090b;
+                color: #ffffff;
+                overflow: hidden;
+                -webkit-user-select: none;
+                user-select: none;
+              }
+
+              .app-shell {
+                position: fixed;
+                inset: 0;
+                z-index: 10;
+                width: 100%;
+                height: 100%;
+                background: #0e0e11;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+              }
+
+              .hero-artwork {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                z-index: 1;
+                background: #0e0e11;
+              }
+
+              .hero-image {
+                position: relative;
+                z-index: 2;
+                width: 100%;
+                height: 100%;
+                display: block;
+                object-fit: cover;
+                object-position: center 20%;
+                filter: contrast(1.06) saturate(1.12) brightness(0.95);
+              }
+
+              .cyberpunk-lighting {
+                position: absolute;
+                inset: 0;
+                background:
+                  radial-gradient(circle at 50% 31%, rgba(255, 30, 45, 0.22) 0%, transparent 38%),
+                  radial-gradient(circle at 48% 36%, rgba(165, 165, 170, 0.12) 0%, transparent 55%),
+                  linear-gradient(180deg, rgba(16, 16, 18, 0.65) 0%, rgba(16, 16, 18, 0.05) 34%, rgba(12, 12, 14, 0.84) 70%, #09090b 100%);
+                pointer-events: none;
+                z-index: 3;
+              }
+
+              .bottom-fade {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                height: 55%;
+                background: linear-gradient(
+                  180deg,
+                  rgba(10, 10, 12, 0) 0%,
+                  rgba(11, 11, 13, 0.74) 36%,
+                  rgba(9, 9, 11, 0.96) 68%,
+                  #08080a 100%
+                );
+                z-index: 4;
+                pointer-events: none;
+              }
+
+              .top-header-layer {
+                position: relative;
+                z-index: 10;
+                width: 100%;
+                padding: 14px 18px 8px 18px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+              }
+
+              .status-strip {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 8px 14px;
+                border-radius: 999px;
+                background: rgba(18, 18, 22, 0.9);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+              }
+
+              .brand-group {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                min-width: 0;
+              }
+
+              .brand-title {
+                font-weight: 800;
+                font-size: 0.95rem;
+                letter-spacing: 0.02em;
+                color: #ffffff;
+                white-space: nowrap;
+              }
+
+              .brand-title span {
+                color: #ff1e2d;
+                text-shadow: 0 0 12px rgba(255, 30, 45, 0.65);
+              }
+
+              .meta-badges {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-shrink: 0;
+              }
+
+              .timer-pill {
+                font-size: 0.72rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                color: #e4e4e7;
+                padding: 3px 9px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+              }
+
+              .live-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                font-size: 0.72rem;
+                font-weight: 600;
+                color: #ffffff;
+                padding: 3px 9px;
+                border-radius: 999px;
+                background: rgba(255, 30, 45, 0.2);
+                border: 1px solid rgba(255, 30, 45, 0.48);
+                white-space: nowrap;
+              }
+
+              .live-dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 999px;
+                background: #ff1e2d;
+                box-shadow: 0 0 10px #ff1e2d;
+              }
+
+              .fullscreen-pill-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 30px;
+                height: 30px;
+                border-radius: 999px;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                background: rgba(32, 32, 38, 0.92);
+                color: #ffffff;
+                cursor: pointer;
+                outline: none;
+                flex-shrink: 0;
+              }
+
+              .fullscreen-pill-btn:hover {
+                background: rgba(48, 48, 56, 1);
+                border-color: rgba(255, 30, 45, 0.6);
+              }
+
+              .fullscreen-pill-btn.active {
+                background: rgba(255, 30, 45, 0.24);
+                border-color: rgba(255, 30, 45, 0.75);
+                color: #ff6b75;
+              }
+
+              .credits-strip {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 0 2px;
+                font-size: 0.74rem;
+              }
+
+              .dev-animated-name {
+                display: inline-flex;
+                align-items: center;
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-weight: 800;
+                font-style: italic;
+                letter-spacing: 0.04em;
+                color: #ff5c6a;
+                padding: 3px 10px;
+                border-radius: 999px;
+                background: rgba(255, 30, 45, 0.14);
+                border: 1px solid rgba(255, 30, 45, 0.48);
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+                white-space: nowrap;
+              }
+
+              .powered-by {
+                color: rgba(212, 212, 216, 0.85);
+                font-weight: 500;
+                white-space: nowrap;
+              }
+
+              .powered-by strong {
+                color: #ffffff;
+                font-weight: 700;
+              }
+
+              .content-layer {
+                position: relative;
+                z-index: 10;
+                width: 100%;
+                padding: 0 22px 24px 22px;
+                display: flex;
+                flex-direction: column;
+                gap: 24px;
+              }
+
+              .now-playing-kicker {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 0.74rem;
+                font-weight: 600;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: #ff3b47;
+                margin-bottom: 6px;
+              }
+
+              .text-block {
+                opacity: 1;
+              }
+
+              .headline {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                font-weight: 800;
+                font-size: clamp(1.85rem, 7.2vw, 2.35rem);
+                line-height: 1.15;
+                letter-spacing: -0.02em;
+                color: #ff4b63;
+                margin: 0 0 10px 0;
+                overflow-wrap: break-word;
+                word-break: break-word;
+              }
+
+              .subtitle {
+                font-family: 'Inter', sans-serif;
+                font-weight: 400;
+                font-size: 0.94rem;
+                line-height: 1.5;
+                color: #ffffff;
+                margin: 0;
+                max-width: 360px;
+                overflow-wrap: break-word;
+              }
+
+              .bottom-nav {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+                gap: 12px;
+              }
+
+              .pagination {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+              }
+
+              .dot-btn {
+                border: none;
+                padding: 0;
+                height: 11px;
+                width: 11px;
+                border-radius: 999px;
+                background-color: rgba(255, 255, 255, 0.85);
+                cursor: pointer;
+                outline: none;
+              }
+
+              .dot-btn.active {
+                width: 36px;
+                background: linear-gradient(90deg, #ff1e2d 0%, #e60023 60%, #ff5c67 100%);
+              }
+
+              .nav-pill-group {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 5px;
+                border-radius: 999px;
+                background: rgba(22, 22, 28, 0.92);
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+              }
+
+              .circle-btn {
+                width: 56px;
+                height: 56px;
+                border-radius: 999px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                outline: none;
+                position: relative;
+              }
+
+              .circle-btn:active {
+                transform: scale(0.95);
+              }
+
+              .btn-slide-nav {
+                width: 44px;
+                height: 44px;
+                background: rgba(32, 32, 38, 0.95);
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                color: #ffffff;
+              }
+
+              .btn-slide-nav:hover {
+                background: rgba(48, 48, 56, 1);
+                border-color: rgba(255, 255, 255, 0.45);
+              }
+
+              .btn-play {
+                border: none;
+                background: linear-gradient(135deg, #ff1e2d 0%, #d90429 60%, #ff4d5a 100%);
+                color: #ffffff;
+                box-shadow: 0 4px 18px rgba(255, 30, 45, 0.45);
+              }
+
+              .btn-play.playing {
+                box-shadow: 0 0 0 3px rgba(255, 30, 45, 0.45), 0 4px 20px rgba(255, 30, 45, 0.65);
+              }
+
+              /* PiP Mode: Girl SVG background + Bordered "Dev Vivek Masona" + Bordered Live Seconds + "Bihar FM" + Ripple Play Button */
+              @keyframes pipLiveRipple {
+                0% {
+                  transform: scale(1);
+                  opacity: 0.85;
+                }
+                100% {
+                  transform: scale(1.95);
+                  opacity: 0;
+                }
+              }
+
+              body.pip-mode #coverImg,
+              body.pip-mode .bottom-fade,
+              body.pip-mode .brand-group,
+              body.pip-mode .live-pill,
+              body.pip-mode #roomBadge,
+              body.pip-mode #fullscreenBtn,
+              body.pip-mode .powered-by,
+              body.pip-mode .now-playing-kicker,
+              body.pip-mode .subtitle,
+              body.pip-mode .pagination,
+              body.pip-mode .btn-slide-nav,
+              body.pip-mode #pauseIcon,
+              body.pip-mode .toast-banner,
+              body.pip-mode #installPopup,
+              body.pip-mode #retryOverlay,
+              body.pip-mode #lpPopup {
+                display: none !important;
+              }
+
+              body.pip-mode .hero-artwork,
+              body.pip-mode #silhouetteSvgArt {
+                display: block !important;
+                inset: 0 !important;
+                width: 100% !important;
+                height: 100% !important;
+                border-radius: 0 !important;
+                border: none !important;
+              }
+
+              body.pip-mode .top-header-layer {
+                padding: 8px 10px 0 10px !important;
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 6px !important;
+              }
+
+              body.pip-mode .status-strip {
+                padding: 0 !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                order: 2;
+              }
+
+              body.pip-mode .timer-pill {
+                display: inline-flex !important;
+                font-size: 0.66rem !important;
+                padding: 2px 7px !important;
+                border-radius: 999px !important;
+                background: rgba(14, 14, 18, 0.88) !important;
+                border: 1px solid rgba(255, 255, 255, 0.24) !important;
+                color: #ffffff !important;
+              }
+
+              body.pip-mode .credits-strip {
+                padding: 0 !important;
+                background: transparent !important;
+                border: none !important;
+                order: 1;
+              }
+
+              body.pip-mode .dev-animated-name {
+                display: inline-flex !important;
+                font-size: 0.64rem !important;
+                font-weight: 800 !important;
+                font-style: italic !important;
+                padding: 2px 8px !important;
+                border-radius: 999px !important;
+                background: rgba(255, 30, 45, 0.2) !important;
+                border: 1px solid rgba(255, 30, 45, 0.65) !important;
+                color: #ff6b75 !important;
+                text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+              }
+
+              body.pip-mode #playIcon {
+                display: block !important;
+              }
+
+              body.pip-mode .content-layer {
+                width: 100% !important;
+                max-width: none !important;
+                margin: auto 0 10px 0 !important;
+                padding: 6px 12px !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                gap: 8px !important;
+                align-items: center !important;
+                justify-content: flex-end !important;
+                text-align: center !important;
+              }
+
+              body.pip-mode .headline {
+                font-size: 1rem !important;
+                margin: 0 !important;
+                color: #ff4b63 !important;
+                text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+              }
+
+              body.pip-mode .bottom-nav {
+                justify-content: center !important;
+                width: auto !important;
+              }
+
+              body.pip-mode .nav-pill-group {
+                padding: 0 !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+              }
+
+              body.pip-mode .circle-btn.btn-play {
+                width: 42px !important;
+                height: 42px !important;
+                overflow: visible !important;
+              }
+
+              body.pip-mode .circle-btn.btn-play::before,
+              body.pip-mode .circle-btn.btn-play::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                border-radius: 999px;
+                border: 2px solid #ff1e2d;
+                background: rgba(255, 30, 45, 0.25);
+                animation: pipLiveRipple 1.6s ease-out infinite;
+                pointer-events: none;
+              }
+
+              body.pip-mode .circle-btn.btn-play::after {
+                animation-delay: 0.8s;
+              }
+
+              @media (min-width: 700px) and (max-width: 1099px) {
+                .app-shell {
+                  background:
+                    radial-gradient(circle at 28% 34%, rgba(255, 30, 45, 0.2), transparent 44%),
+                    radial-gradient(circle at 78% 72%, rgba(92, 225, 230, 0.1), transparent 48%),
+                    #09090d;
+                }
+                .top-header-layer { padding: 22px 28px 10px 28px; }
+                .status-strip { padding: 10px 18px; background: rgba(18, 18, 24, 0.92); border-color: rgba(255, 255, 255, 0.16); }
+                .brand-title { font-size: 1.08rem; }
+                .fullscreen-pill-btn { width: 34px; height: 34px; }
+                .hero-artwork {
+                  inset: 84px 28px 250px 28px;
+                  width: calc(100% - 56px);
+                  height: calc(100% - 334px);
+                  border-radius: 32px;
+                  overflow: hidden;
+                  border: 1px solid rgba(255, 255, 255, 0.16);
+                  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+                }
+                .hero-image { object-position: center 16%; }
+                .bottom-fade { display: none; }
+                .content-layer {
+                  width: calc(100% - 56px);
+                  margin: 0 auto 24px auto;
+                  padding: 24px 28px;
+                  border-radius: 30px;
+                  background: rgba(16, 16, 22, 0.94);
+                  border: 1px solid rgba(255, 255, 255, 0.16);
+                  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+                  gap: 18px;
+                }
+                .headline { font-size: clamp(2.1rem, 4vw, 2.7rem); }
+                .subtitle { max-width: 620px; font-size: 1rem; }
+              }
+
+              @media (min-width: 1100px) and (max-width: 1799px) {
+                .app-shell {
+                  background:
+                    radial-gradient(circle at 72% 45%, rgba(255, 30, 45, 0.22), transparent 42%),
+                    radial-gradient(circle at 22% 75%, rgba(92, 225, 230, 0.12), transparent 46%),
+                    #07070a;
+                }
+                .top-header-layer { flex-direction: row; align-items: center; justify-content: space-between; padding: 24px 44px 12px 44px; }
+                .status-strip { flex: 1; max-width: 560px; padding: 10px 18px; background: rgba(18, 18, 24, 0.92); }
+                .brand-title { font-size: 1.12rem; }
+                .fullscreen-pill-btn { width: 34px; height: 34px; }
+                .credits-strip { gap: 18px; padding: 8px 16px; border-radius: 999px; background: rgba(18, 18, 24, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 0.82rem; }
+                .hero-artwork {
+                  top: 86px; right: 44px; bottom: 36px; left: auto;
+                  width: min(46vw, 640px); height: calc(100% - 122px);
+                  border-radius: 36px; overflow: hidden;
+                  border: 1px solid rgba(255, 255, 255, 0.16);
+                  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85);
+                }
+                .hero-image { object-position: center 15%; }
+                .cyberpunk-lighting {
+                  background:
+                    radial-gradient(circle at 50% 30%, rgba(255, 30, 45, 0.24) 0%, transparent 45%),
+                    linear-gradient(180deg, rgba(14, 14, 18, 0.35) 0%, rgba(12, 12, 15, 0.1) 50%, rgba(8, 8, 11, 0.78) 100%);
+                }
+                .bottom-fade { display: none; }
+                .content-layer {
+                  width: calc(100% - min(46vw, 640px) - 116px);
+                  max-width: 720px; margin: auto 0 36px 44px; padding: 36px 40px;
+                  border-radius: 36px; background: rgba(16, 16, 22, 0.94);
+                  border: 1px solid rgba(255, 255, 255, 0.16);
+                  box-shadow: 0 25px 75px rgba(0, 0, 0, 0.8); gap: 28px;
+                }
+                .now-playing-kicker { font-size: 0.82rem; letter-spacing: 0.1em; margin-bottom: 10px; }
+                .headline { font-size: clamp(2.6rem, 3.6vw, 3.6rem); line-height: 1.1; margin-bottom: 14px; }
+                .subtitle { font-size: 1.06rem; line-height: 1.6; max-width: 580px; }
+                .btn-slide-nav { width: 52px; height: 52px; }
+                .circle-btn.btn-play { width: 66px; height: 66px; }
+              }
+
+              @media (min-width: 1800px) {
+                .app-shell { background: #060609; }
+                .top-header-layer { flex-direction: row; align-items: center; justify-content: space-between; padding: 36px 68px 16px 68px; }
+                .status-strip { max-width: 800px; padding: 14px 26px; gap: 16px; background: #121218; }
+                .brand-title { font-size: 1.45rem; }
+                .timer-pill, .live-pill { font-size: 0.95rem; padding: 6px 14px; }
+                .fullscreen-pill-btn { width: 44px; height: 44px; }
+                .fullscreen-pill-btn svg { width: 20px; height: 20px; }
+                .credits-strip { gap: 24px; padding: 12px 24px; border-radius: 999px; background: #121218; border: 1px solid rgba(255, 255, 255, 0.16); font-size: 1rem; }
+                .hero-artwork {
+                  top: 118px; right: 68px; bottom: 56px; left: auto;
+                  width: 46vw; height: calc(100% - 174px); border-radius: 44px;
+                  overflow: hidden; border: 2px solid rgba(255, 30, 45, 0.35);
+                }
+                .hero-image { object-position: center 14%; }
+                .bottom-fade { display: none; }
+                .content-layer {
+                  width: calc(48vw - 110px); max-width: none; margin: auto 0 56px 68px;
+                  padding: 48px 54px; border-radius: 44px; background: #111117;
+                  border: 1px solid rgba(255, 255, 255, 0.18); gap: 36px;
+                }
+                .now-playing-kicker { font-size: 1.05rem; letter-spacing: 0.12em; margin-bottom: 14px; }
+                .headline { font-size: 4.5rem; line-height: 1.08; margin-bottom: 18px; }
+                .subtitle { font-size: 1.45rem; line-height: 1.55; max-width: 820px; }
+                .dot-btn { height: 15px; width: 15px; }
+                .dot-btn.active { width: 52px; }
+                .btn-slide-nav { width: 66px; height: 66px; }
+                .circle-btn.btn-play { width: 84px; height: 84px; }
+                .circle-btn svg { width: 34px; height: 34px; }
+              }
+
+              .toast-banner {
+                position: absolute;
+                top: 76px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 30;
+                padding: 9px 16px;
+                border-radius: 999px;
+                background: #14141a;
+                border: 1px solid rgba(255, 30, 45, 0.55);
+                color: #fff;
+                font-size: 0.78rem;
+                font-weight: 500;
+                white-space: nowrap;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+                display: none;
+                pointer-events: none;
+              }
+
+              .toast-banner.show { display: block; }
+
+              #retryOverlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(9, 9, 11, 0.96);
+                color: #fff;
+                font-size: 1.05rem;
+                display: none;
+                justify-content: center;
+                align-items: center;
+                flex-direction: column;
+                gap: 14px;
+                z-index: 100;
+              }
+
+              #retryOverlay button {
+                padding: 10px 22px;
+                border: none;
+                border-radius: 999px;
+                background: linear-gradient(135deg, #ff1e2d 0%, #d90429 100%);
+                color: #fff;
+                font-size: 0.9rem;
+                font-weight: 600;
+                cursor: pointer;
+              }
+
+              .longpress-popup {
+                position: fixed;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                width: min(320px, 88vw);
+                background: #141419;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                padding: 18px 20px;
+                border-radius: 22px;
+                z-index: 10010;
+                box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+                display: none;
+                flex-direction: column;
+                gap: 8px;
+                color: #ffffff;
+              }
+
+              .longpress-popup.show { display: flex; }
+
+              .longpress-popup h4 { margin: 0; font-size: 1rem; font-weight: 700; color: #ff3b47; }
+              .longpress-popup p { margin: 0; font-size: 0.82rem; color: rgba(212, 212, 216, 0.78); }
+              .longpress-popup input {
+                margin-top: 6px; width: 100%; padding: 10px 12px; border-radius: 12px;
+                border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06);
+                color: #ffffff; font-size: 0.9rem; outline: none;
+              }
+
+              .lp-actions { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+              .lp-actions button { padding: 8px 16px; border-radius: 999px; border: none; cursor: pointer; font-weight: 600; font-size: 0.82rem; }
+              .lp-cancel { background: rgba(255, 255, 255, 0.1); color: #d4d4d8; }
+              .lp-submit { background: linear-gradient(135deg, #ff1e2d 0%, #d90429 100%); color: #fff; }
+
+              .install-popup {
+                position: fixed;
+                bottom: 16px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: min(390px, calc(100vw - 24px));
+                background: #141419;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 24px;
+                color: #fff;
+                box-shadow: 0 12px 36px rgba(0, 0, 0, 0.82);
+                padding: 18px 20px;
+                z-index: 9999;
+                display: none;
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+              }
+
+              .install-popup.show { display: flex; }
+              .install-popup h3 { font-size: 1rem; font-weight: 700; margin: 0 0 4px 0; color: #ff3b47; }
+              .install-popup p { font-size: 0.82rem; color: rgba(212, 212, 216, 0.78); margin: 0 0 12px 0; }
+              .install-btn {
+                background: linear-gradient(135deg, #ff1e2d 0%, #d90429 100%);
+                color: #fff; border: none; outline: none; border-radius: 999px;
+                padding: 9px 22px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+              }
+              .close-install {
+                position: absolute; top: 10px; right: 16px; color: rgba(212, 212, 216, 0.7);
+                cursor: pointer; font-size: 20px; line-height: 1;
+              }
+            </style>
+          </head>
+          <body>
+            <main class="app-shell" id="appShell" aria-label="BiharFM Live Radio">
+              <div class="toast-banner" id="toastBanner" role="status">Syncing live stream...</div>
+
+              <div class="hero-artwork" id="heroArtwork">
+                <svg id="silhouetteSvgArt" viewBox="0 0 412 860" preserveAspectRatio="xMidYMid slice"
+                  style="display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;"
+                  xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <radialGradient id="graySpotlight" cx="50%" cy="34%" r="58%">
+                      <stop offset="0%" stop-color="#8b8b90" />
+                      <stop offset="42%" stop-color="#58585d" />
+                      <stop offset="78%" stop-color="#2b2b2f" />
+                      <stop offset="100%" stop-color="#141416" />
+                    </radialGradient>
+                    <radialGradient id="headphoneRedHalo" cx="52%" cy="30%" r="24%">
+                      <stop offset="0%" stop-color="#ff1e2d" stop-opacity="0.72" />
+                      <stop offset="48%" stop-color="#d90429" stop-opacity="0.28" />
+                      <stop offset="100%" stop-color="#ff1e2d" stop-opacity="0" />
+                    </radialGradient>
+                    <linearGradient id="faceShade" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#76767c" />
+                      <stop offset="55%" stop-color="#4e4e53" />
+                      <stop offset="100%" stop-color="#1a1a1d" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="412" height="860" fill="url(#graySpotlight)" />
+                  <rect width="412" height="860" fill="url(#headphoneRedHalo)" />
+                  <path d="M 134 198 C 122 216, 120 232, 127 248 C 122 264, 108 282, 107 294 C 106 303, 114 306, 121 308 C 117 314, 114 319, 118 324 C 116 329, 119 334, 125 337 C 126 352, 130 370, 144 377 C 158 383, 174 376, 190 368 L 194 422 L 154 448 L 236 448 L 222 330 L 210 185 Z" fill="url(#faceShade)" />
+                  <path d="M 122 246 Q 134 242 146 247" fill="none" stroke="#141416" stroke-width="5.5" stroke-linecap="round" />
+                  <path d="M 124 263 Q 134 268 143 263" fill="none" stroke="#111113" stroke-width="3" stroke-linecap="round" />
+                  <circle cx="131" cy="272" r="3" fill="#ff1e2d" opacity="0.9" />
+                  <path d="M 118 323 Q 127 325 135 322" fill="none" stroke="#222226" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M 164 428 C 134 468, 112 528, 92 612 C 78 672, 68 745, 62 860 L 342 860 C 336 740, 344 635, 326 545 C 312 478, 286 435, 254 405 Z" fill="#121215" />
+                  <path d="M 118 172 C 136 122, 186 96, 238 106 C 284 115, 308 164, 316 218 C 324 272, 314 316, 336 358 C 354 392, 344 432, 358 474 C 372 516, 358 564, 374 612 C 384 645, 368 688, 384 732 C 362 702, 352 664, 354 624 C 338 584, 336 534, 342 486 C 324 446, 314 396, 312 346 C 288 378, 266 418, 262 468 C 242 426, 224 388, 202 362 C 182 384, 168 416, 174 448 C 154 434, 146 406, 162 378 C 178 352, 186 322, 178 286 C 162 262, 142 232, 122 198 Z" fill="#0d0d0f" />
+                  <g fill="none" stroke-linecap="round">
+                    <path d="M 126 164 C 136 206, 156 244, 184 276" stroke="#ff1e2d" stroke-width="1.8" opacity="0.82" />
+                    <path d="M 134 156 C 146 198, 166 236, 192 268" stroke="#ff1e2d" stroke-width="1.2" opacity="0.58" />
+                    <path d="M 278 338 C 258 352, 242 368, 232 386" stroke="#ff1e2d" stroke-width="1.6" opacity="0.72" />
+                    <path d="M 226 426 C 196 452, 168 486, 148 532" stroke="#ff1e2d" stroke-width="1.4" opacity="0.65" />
+                    <path d="M 232 442 C 204 472, 178 512, 162 562" stroke="#ff1e2d" stroke-width="1.1" opacity="0.48" />
+                    <path d="M 238 106 C 288 112, 316 162, 324 224 C 332 284, 326 334, 348 384 C 368 428, 354 484, 376 538 C 394 584, 376 638, 396 688" stroke="#18181b" stroke-width="1.5" />
+                    <path d="M 332 456 C 362 496, 356 552, 382 598 C 402 634, 386 684, 404 724" stroke="#18181b" stroke-width="1.4" />
+                    <path d="M 164 492 C 134 554, 112 634, 96 742" stroke="#3f3f46" stroke-width="1.2" opacity="0.6" />
+                  </g>
+                  <path d="M 192 94 L 222 90 L 234 186 L 204 190 Z" fill="#111114" stroke="#27272a" stroke-width="1.5" />
+                  <rect x="202" y="166" width="32" height="22" rx="4" fill="#16161a" stroke="#2e2e34" stroke-width="1.2" />
+                  <g>
+                    <ellipse cx="222" cy="252" rx="34" ry="48" fill="#101013" stroke="#ff1e2d" stroke-width="2.4" />
+                    <ellipse cx="222" cy="252" rx="26" ry="38" fill="#0c0c0e" stroke="#ff1e2d" stroke-width="4" />
+                    <ellipse cx="222" cy="252" rx="18" ry="27" fill="#141417" />
+                  </g>
+                  <path d="M 222 300 L 222 314 C 224 342, 232 372, 224 402 C 216 432, 188 456, 168 486" fill="none" stroke="#ff1e2d" stroke-width="2" stroke-linecap="round" />
+                </svg>
+
+                <img id="coverImg" class="hero-image" src="1000299222.jpg" alt="BiharFM Live Artwork" />
+              </div>
+
+              <div class="cyberpunk-lighting" aria-hidden="true"></div>
+              <div class="bottom-fade" aria-hidden="true"></div>
+
+              <header class="top-header-layer">
+                <div class="status-strip">
+                  <div class="brand-group">
+                    <div class="brand-title">Bihar<span>FM</span></div>
+                  </div>
+                  <div class="meta-badges" id="headerMetaBadges">
+                    <div class="timer-pill" id="timeCounter">00:00</div>
+                    <div class="live-pill">
+                      <span class="live-dot"></span>
+                      <span id="connText">Connecting</span>
+                    </div>
+                    <button type="button" class="fullscreen-pill-btn" id="fullscreenBtn" aria-label="Toggle Full Screen" title="Toggle Full Screen">
+                      <svg id="fsExpandIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                      </svg>
+                      <svg id="fsExitIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                        <polyline points="4 14 10 14 10 20"></polyline>
+                        <polyline points="20 10 14 10 14 4"></polyline>
+                        <line x1="14" y1="10" x2="21" y2="3"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="credits-strip">
+                  <div class="dev-animated-name">Dev Vivek Masona</div>
+                  <div class="powered-by">Powered by <strong>Vidofy</strong></div>
+                </div>
+              </header>
+
+              <section class="content-layer">
+                <div class="text-block" id="textBlock">
+                  <div class="now-playing-kicker" id="slideKicker">BiharFM • 24/7 Live Radio</div>
+                  <h1 class="headline" id="songTitle">Bihar FM</h1>
+                  <p class="subtitle" id="slideSubtitle">
+                    24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.
+                  </p>
+                </div>
+
+                <nav class="bottom-nav" aria-label="Manual slide controls and audio player">
+                  <div class="pagination" id="paginationDots" role="tablist" aria-label="Manual BiharFM slides">
+                    <button type="button" class="dot-btn" data-slide="0" aria-label="Slide 1: Live Vibe" aria-selected="false"></button>
+                    <button type="button" class="dot-btn active" data-slide="1" aria-label="Slide 2: 24/7 BiharFM Stream" aria-selected="true"></button>
+                    <button type="button" class="dot-btn" data-slide="2" aria-label="Slide 3: Instant WebRTC Stream" aria-selected="false"></button>
+                  </div>
+
+                  <div class="nav-pill-group">
+                    <button type="button" class="circle-btn btn-slide-nav" id="prevSlideBtn" aria-label="Previous Slide">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+
+                    <button type="button" class="circle-btn btn-slide-nav" id="nextSlideBtn" aria-label="Next Slide">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+
+                    <button type="button" class="circle-btn btn-play" id="playPauseBtn" aria-label="Play or Pause BiharFM">
+                      <svg id="playIcon" width="25" height="25" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z"></path>
+                      </svg>
+                      <svg id="pauseIcon" width="25" height="25" viewBox="0 0 24 24" fill="currentColor" style="display: none;">
+                        <path d="M6 5h4v14H6zM14 5h4v14h-4z"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </nav>
+              </section>
+            </main>
+
+            <div class="install-popup" id="installPopup">
+              <div class="close-install" onclick="hideInstallPopup()">×</div>
+              <h3>Install BiharFM App</h3>
+              <p>Listen live anytime with one tap • Powered by Vidofy</p>
+              <button class="install-btn" id="installBtn">Install Now</button>
+            </div>
+
+            <div id="retryOverlay">
+              <div>Connection lost</div>
+              <button id="retryBtn">Tap to Retry</button>
+            </div>
+
+            <div class="longpress-popup" id="lpPopup">
+              <h4>Dashboard</h4>
+              <p>Enter Correct Password</p>
+              <input id="lpInput" type="password" placeholder="Password" />
+              <div class="lp-actions">
+                <button class="lp-cancel" id="lpCancel">Cancel</button>
+                <button class="lp-submit" id="lpSubmit">Open</button>
+              </div>
+            </div>
+
+            <audio id="player" autoplay playsinline></audio>
+
+            <script>
+              if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.register("sw.js").catch(() => {});
+              }
+
+              const WS_URL = "wss://fmconnector.onrender.com";
+              const DEFAULT_COVER = "1000299222.jpg";
+              const DEFAULT_TITLE = "Bihar FM";
+              const DEFAULT_SUBTITLE = "24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.";
+              const { PipKeepAlive } = window.Capacitor?.Plugins || {};
+
+              const player = document.getElementById("player");
+              const connText = document.getElementById("connText");
+              const playBtn = document.getElementById("playPauseBtn");
+              const playIcon = document.getElementById("playIcon");
+              const pauseIcon = document.getElementById("pauseIcon");
+              const songTitle = document.getElementById("songTitle");
+              const coverImg = document.getElementById("coverImg");
+              const timeCounter = document.getElementById("timeCounter");
+              const retryOverlay = document.getElementById("retryOverlay");
+              const retryBtn = document.getElementById("retryBtn");
+              const toastBanner = document.getElementById("toastBanner");
+              const fullscreenBtn = document.getElementById("fullscreenBtn");
+              const fsExpandIcon = document.getElementById("fsExpandIcon");
+              const fsExitIcon = document.getElementById("fsExitIcon");
+
+              function isFullScreenActive() {
+                return !!(
+                  document.fullscreenElement ||
+                  document.webkitFullscreenElement ||
+                  document.mozFullScreenElement ||
+                  document.msFullscreenElement
+                );
+              }
+
+              function updateFullscreenButtonUI() {
+                const active = isFullScreenActive();
+                fullscreenBtn.classList.toggle("active", active);
+                fsExpandIcon.style.display = active ? "none" : "block";
+                fsExitIcon.style.display = active ? "block" : "none";
+                fullscreenBtn.setAttribute("aria-label", active ? "Exit Full Screen" : "Enter Full Screen");
+                fullscreenBtn.setAttribute("title", active ? "Exit Full Screen" : "Enter Full Screen");
+              }
+
+              async function toggleFullScreenMode() {
+                const target = document.documentElement;
+                try {
+                  if (!isFullScreenActive()) {
+                    if (target.requestFullscreen) await target.requestFullscreen();
+                    else if (target.webkitRequestFullscreen) await target.webkitRequestFullscreen();
+                  } else {
+                    if (document.exitFullscreen) await document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                  }
+                } catch {
+                  showToast("Fullscreen not supported by browser");
+                }
+                updateFullscreenButtonUI();
+              }
+
+              fullscreenBtn.addEventListener("click", toggleFullScreenMode);
+              document.addEventListener("fullscreenchange", updateFullscreenButtonUI);
+              document.addEventListener("webkitfullscreenchange", updateFullscreenButtonUI);
+
+              let activeStreamCover = DEFAULT_COVER;
+              let activeStreamTitle = DEFAULT_TITLE;
+              let activeStreamSubtitle = DEFAULT_SUBTITLE;
+              let isStreamActive = false;
+              let isInPip = false;
+
+              function isLiveStreamActive() {
+                return !!(isStreamActive || (player && player.srcObject && !player.paused));
+              }
+
+              function notifyNativeKeepAlive() {
+                if (PipKeepAlive?.syncLiveState) {
+                  PipKeepAlive.syncLiveState({
+                    live: isLiveStreamActive(),
+                    playing: !!(player && !player.paused && player.srcObject),
+                    title: "Bihar FM"
+                  }).catch(() => {});
+                }
+              }
+
+              window.addEventListener("pipModeChange", (e) => {
+                isInPip = !!(e?.detail && e.detail.active);
+                document.body.classList.toggle("pip-mode", isInPip);
+                renderSlideContent();
+              });
+
+              function applyCoverImage(url) {
+                const candidate = (typeof url === "string" && url.trim()) ? url.trim() : DEFAULT_COVER;
+                activeStreamCover = candidate;
+
+                const loader = new Image();
+                loader.onload = () => {
+                  if (activeStreamCover === candidate) {
+                    coverImg.src = candidate;
+                    coverImg.style.opacity = "1";
+                  }
+                };
+                loader.onerror = () => {
+                  if (candidate !== DEFAULT_COVER) {
+                    activeStreamCover = DEFAULT_COVER;
+                    coverImg.src = DEFAULT_COVER;
+                    coverImg.style.opacity = "1";
+                  } else {
+                    coverImg.style.opacity = "0";
+                  }
+                };
+                loader.src = candidate;
+              }
+
+              function syncStreamMetadata(meta) {
+                if (!meta || typeof meta !== "object") return;
+                const rawTitle = meta.title || meta.songTitle || meta.track || meta.name || "";
+                const rawArtist = meta.artist || meta.subtitle || meta.singer || meta.album || "";
+                const rawCover = meta.cover || meta.artwork || meta.image || meta.poster || meta.thumb || "";
+
+                if (typeof rawTitle === "string" && rawTitle.trim()) {
+                  activeStreamTitle = rawTitle.trim();
+                  isStreamActive = true;
+                }
+                if (typeof rawArtist === "string" && rawArtist.trim()) {
+                  activeStreamSubtitle = rawArtist.trim();
+                } else if (isStreamActive && activeStreamSubtitle === DEFAULT_SUBTITLE) {
+                  activeStreamSubtitle = "Live on BiharFM • Powered by Vidofy";
+                }
+                if (typeof rawCover === "string" && rawCover.trim()) {
+                  applyCoverImage(rawCover.trim());
+                }
+                renderSlideContent();
+                notifyNativeKeepAlive();
+              }
+
+              const biharFmSlides = [
+                {
+                  kicker: "BiharFM • Neon Soundwave",
+                  title: "Soul of Bihar, Neon Beats",
+                  subtitle: "From classic Maithili & Bhojpuri melodies to late-night electronic vibes—tune in wherever you are.",
+                  useLiveMeta: false
+                },
+                {
+                  kicker: "BiharFM • 24/7 Live Radio",
+                  title: null,
+                  subtitle: null,
+                  useLiveMeta: true
+                },
+                {
+                  kicker: "BiharFM • Vidofy Stream",
+                  title: "Low-Latency Live Audio Stream",
+                  subtitle: "Real-time WebRTC audio powered by Vidofy with instant stream sync and zero-lag playback.",
+                  useLiveMeta: false
+                }
+              ];
+
+              let currentSlide = 1;
+              const slideKicker = document.getElementById("slideKicker");
+              const slideSubtitle = document.getElementById("slideSubtitle");
+              const dotButtons = document.querySelectorAll(".dot-btn");
+              const prevSlideBtn = document.getElementById("prevSlideBtn");
+              const nextSlideBtn = document.getElementById("nextSlideBtn");
+
+              let toastTimeout = null;
+              function showToast(message) {
+                if (isInPip) return;
+                toastBanner.textContent = message;
+                toastBanner.classList.add("show");
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => toastBanner.classList.remove("show"), 2400);
+              }
+
+              function renderSlideContent() {
+                if (isInPip) {
+                  if (songTitle.textContent !== "Bihar FM") songTitle.textContent = "Bihar FM";
+                  return;
+                }
+                const data = biharFmSlides[currentSlide];
+                const nextKicker = (currentSlide === 1 && isStreamActive)
+                  ? "BiharFM • Now Playing Live"
+                  : data.kicker;
+
+                if (slideKicker.textContent !== nextKicker) slideKicker.textContent = nextKicker;
+                if (data.useLiveMeta) {
+                  if (songTitle.textContent !== activeStreamTitle) songTitle.textContent = activeStreamTitle;
+                  if (slideSubtitle.textContent !== activeStreamSubtitle) slideSubtitle.textContent = activeStreamSubtitle;
+                } else {
+                  if (songTitle.textContent !== data.title) songTitle.textContent = data.title;
+                  if (slideSubtitle.textContent !== data.subtitle) slideSubtitle.textContent = data.subtitle;
+                }
+              }
+
+              function goToSlideManual(index) {
+                const normalized = ((index % biharFmSlides.length) + biharFmSlides.length) % biharFmSlides.length;
+                if (normalized === currentSlide) return;
+                currentSlide = normalized;
+                dotButtons.forEach((btn, i) => {
+                  const isActive = i === currentSlide;
+                  btn.classList.toggle("active", isActive);
+                  btn.setAttribute("aria-selected", isActive ? "true" : "false");
+                });
+                renderSlideContent();
+              }
+
+              dotButtons.forEach((btn) => {
+                btn.addEventListener("click", () => goToSlideManual(Number(btn.getAttribute("data-slide"))));
+              });
+              prevSlideBtn.addEventListener("click", () => goToSlideManual(currentSlide - 1));
+              nextSlideBtn.addEventListener("click", () => goToSlideManual(currentSlide + 1));
+
+              let touchStartX = 0;
+              const appShell = document.getElementById("appShell");
+              appShell.addEventListener("touchstart", (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+              }, { passive: true });
+              appShell.addEventListener("touchend", (e) => {
+                const deltaX = e.changedTouches[0].screenX - touchStartX;
+                if (Math.abs(deltaX) > 45) goToSlideManual(deltaX < 0 ? currentSlide + 1 : currentSlide - 1);
+              }, { passive: true });
+
+              let lpTimer = null;
+              const lpPopup = document.getElementById("lpPopup");
+              const lpInput = document.getElementById("lpInput");
+              const lpCancel = document.getElementById("lpCancel");
+              const lpSubmit = document.getElementById("lpSubmit");
+
+              document.addEventListener("keydown", (e) => {
+                if (document.activeElement === lpInput) return;
+                if (e.key === "ArrowLeft") goToSlideManual(currentSlide - 1);
+                else if (e.key === "ArrowRight") goToSlideManual(currentSlide + 1);
+              });
+
+              function openPopup() {
+                lpPopup.classList.add("show");
+                lpInput.focus();
+              }
+              function closePopup() {
+                lpPopup.classList.remove("show");
+              }
+              window.hideInstallPopup = function() {
+                document.getElementById("installPopup").classList.remove("show");
+              };
+
+              document.body.addEventListener("touchstart", () => {
+                lpTimer = setTimeout(openPopup, 1500);
+              }, { passive: true });
+              document.body.addEventListener("touchend", () => clearTimeout(lpTimer), { passive: true });
+
+              lpCancel.onclick = closePopup;
+              lpSubmit.onclick = () => {
+                if (lpInput.value === "vk007") window.location.href = "/cast";
+                else {
+                  lpInput.value = "";
+                  lpInput.placeholder = "Wrong Password";
+                }
+              };
+
+              let lastSeconds = -1;
+              setInterval(() => {
+                if (player && !isNaN(player.currentTime)) {
+                  const t = Math.floor(player.currentTime);
+                  if (t !== lastSeconds) {
+                    lastSeconds = t;
+                    const m = String(Math.floor(t / 60)).padStart(2, "0");
+                    const s = String(t % 60).padStart(2, "0");
+                    timeCounter.textContent = `${m}:${s}`;
+                  }
+                }
+              }, 1000);
+
+              let roomBadge = document.getElementById("roomBadge");
+              if (!roomBadge) {
+                roomBadge = document.createElement("span");
+                roomBadge.id = "roomBadge";
+                roomBadge.style.padding = "3px 8px";
+                roomBadge.style.borderRadius = "999px";
+                roomBadge.style.background = "rgba(92,225,230,0.14)";
+                roomBadge.style.border = "1px solid rgba(92,225,230,0.38)";
+                roomBadge.style.color = "#9be7fa";
+                roomBadge.style.fontSize = "11px";
+                roomBadge.style.fontWeight = "600";
+                roomBadge.style.whiteSpace = "nowrap";
+                roomBadge.style.flexShrink = "0";
+                roomBadge.style.display = "none";
+                roomBadge.style.alignItems = "center";
+                roomBadge.style.gap = "4px";
+                if (connText && connText.parentElement) {
+                  connText.insertAdjacentElement("afterend", roomBadge);
+                }
+              }
+
+              let ws = null;
+              let pc = null;
+              let retryCount = 0;
+              let reconnectTimer = null;
+              let heartbeatTimer = null;
+              let isNegotiating = false;
+              let assignedRoom = null;
+              let listenerId = sessionStorage.getItem("bihar_fm_listener_id") || ("lst_" + Math.random().toString(36).slice(2, 10));
+              sessionStorage.setItem("bihar_fm_listener_id", listenerId);
+
+              function startHeartbeat() {
+                stopHeartbeat();
+                heartbeatTimer = setInterval(() => {
+                  if (ws && ws.readyState === WebSocket.OPEN) {
+                    try {
+                      ws.send(JSON.stringify({ type: "ping", role: "listener", id: listenerId, roomId: assignedRoom }));
+                    } catch {}
+                  }
+                }, 20000);
+              }
+
+              function stopHeartbeat() {
+                if (heartbeatTimer) {
+                  clearInterval(heartbeatTimer);
+                  heartbeatTimer = null;
+                }
+              }
+
+              function announceListener(isResync = false) {
+                if (!ws || ws.readyState !== WebSocket.OPEN) return;
+                try {
+                  ws.send(JSON.stringify({
+                    type: "register",
+                    role: "listener",
+                    id: listenerId,
+                    roomId: assignedRoom,
+                    resync: !!isResync
+                  }));
+                  ws.send(JSON.stringify({
+                    type: "listener-joined",
+                    id: listenerId,
+                    roomId: assignedRoom,
+                    resync: !!isResync
+                  }));
+                } catch {}
+              }
+
+              function connectWS() {
+                if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+                if (reconnectTimer) {
+                  clearTimeout(reconnectTimer);
+                  reconnectTimer = null;
+                }
+
+                ws = new WebSocket(WS_URL);
+                connText.textContent = "Connecting";
+                roomBadge.style.display = "none";
+
+                ws.onopen = () => {
+                  retryOverlay.style.display = "none";
+                  connText.textContent = "Waiting";
+                  retryCount = 0;
+                  startHeartbeat();
+                  announceListener(false);
+                };
+
+                ws.onmessage = async (e) => {
+                  let msg;
+                  try { msg = JSON.parse(e.data); } catch { return; }
+                  if (!msg || !msg.type || msg.type === "pong") return;
+
+                  if (
+                    msg.type === "sync-listeners" ||
+                    msg.type === "request-listeners" ||
+                    msg.type === "broadcaster-ready" ||
+                    msg.type === "resync-stream"
+                  ) {
+                    if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed") {
+                      connText.textContent = "Syncing";
+                      announceListener(true);
+                    }
+                    return;
+                  }
+
+                  if (msg.type === "room-assigned") {
+                    assignedRoom = msg.roomId;
+                    if (msg.id || msg.listenerId) {
+                      listenerId = msg.id || msg.listenerId;
+                      sessionStorage.setItem("bihar_fm_listener_id", listenerId);
+                    }
+                    roomBadge.innerHTML = `<span>${assignedRoom}</span>`;
+                    roomBadge.style.display = "inline-flex";
+                    if (msg.metadata || msg.track || msg.nowPlaying) {
+                      syncStreamMetadata(msg.metadata || msg.track || msg.nowPlaying);
+                    }
+                    return;
+                  }
+
+                  if (msg.type === "offer") {
+                    if (isNegotiating) return;
+                    isNegotiating = true;
+                    connText.textContent = "Connecting";
+
+                    if (msg.metadata || msg.track || msg.nowPlaying || msg.title || msg.cover) {
+                      syncStreamMetadata(msg.metadata || msg.track || msg.nowPlaying || msg);
+                    }
+
+                    try {
+                      if (!pc || pc.connectionState === "closed" || pc.connectionState === "failed") {
+                        if (pc) {
+                          try { pc.close(); } catch {}
+                        }
+                        pc = new RTCPeerConnection({
+                          iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+                        });
+
+                        pc.ontrack = (ev) => {
+                          if (ev.streams && ev.streams[0]) {
+                            player.srcObject = ev.streams[0];
+                            player.play().catch(() => {});
+                            connText.textContent = "Live";
+                            isStreamActive = true;
+                            renderSlideContent();
+                            notifyNativeKeepAlive();
+                          }
+                        };
+
+                        pc.onconnectionstatechange = () => {
+                          if (!pc) return;
+                          if (pc.connectionState === "connected") {
+                            connText.textContent = "Live";
+                            isStreamActive = true;
+                            renderSlideContent();
+                            notifyNativeKeepAlive();
+                          } else if (pc.connectionState === "disconnected") {
+                            connText.textContent = "Syncing";
+                            try { pc.restartIce(); } catch {}
+                          } else if (pc.connectionState === "failed") {
+                            try { pc.close(); } catch {}
+                            pc = null;
+                            connText.textContent = "Syncing";
+                            announceListener(true);
+                          }
+                        };
+
+                        pc.onicecandidate = (ev) => {
+                          if (ev.candidate && ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send(JSON.stringify({
+                              type: "candidate",
+                              target: msg.from,
+                              from: listenerId,
+                              payload: ev.candidate
+                            }));
+                          }
+                        };
+                      }
+
+                      await pc.setRemoteDescription(msg.payload);
+                      const ans = await pc.createAnswer();
+                      await pc.setLocalDescription(ans);
+                      if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({
+                          type: "answer",
+                          target: msg.from,
+                          from: listenerId,
+                          payload: ans
+                        }));
+                      }
+                    } finally {
+                      isNegotiating = false;
+                    }
+                    return;
+                  }
+
+                  if (msg.type === "candidate" && pc && msg.payload) {
+                    try { await pc.addIceCandidate(msg.payload); } catch {}
+                    return;
+                  }
+
+                  if (msg.type === "metadata" || msg.type === "now-playing" || msg.type === "track-info") {
+                    syncStreamMetadata(msg.payload || msg.data || msg);
+                  }
+                };
+
+                ws.onclose = handleDisconnect;
+                ws.onerror = () => {
+                  if (ws && ws.readyState === WebSocket.OPEN) return;
+                };
+              }
+
+              function handleDisconnect() {
+                stopHeartbeat();
+                isNegotiating = false;
+                connText.textContent = "Reconnecting";
+                retryCount++;
+
+                const delay = Math.min(15000, 2000 * retryCount);
+                reconnectTimer = setTimeout(() => {
+                  connectWS();
+                }, delay);
+
+                if (retryCount > 8 && !isInPip) {
+                  retryOverlay.style.display = "flex";
+                }
+              }
+
+              document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                  if (!ws || ws.readyState === WebSocket.CLOSED) {
+                    retryCount = 0;
+                    connectWS();
+                  } else if (ws.readyState === WebSocket.OPEN && (!pc || pc.connectionState !== "connected")) {
+                    announceListener(true);
+                  }
+                  if (player && player.srcObject && player.paused && isStreamActive) {
+                    player.play().catch(() => {});
+                  }
+                }
+                notifyNativeKeepAlive();
+              });
+
+              retryBtn.onclick = () => {
+                retryOverlay.style.display = "none";
+                retryCount = 0;
+                connectWS();
+              };
+
+              playBtn.onclick = async () => {
+                if (!player.srcObject) {
+                  if (!ws || ws.readyState !== WebSocket.OPEN) {
+                    retryCount = 0;
+                    connectWS();
+                  } else {
+                    announceListener(true);
+                  }
+                  showToast("Syncing live BiharFM stream...");
+                  return;
+                }
+                if (player.paused) {
+                  await player.play().catch(() => {});
+                } else {
+                  player.pause();
+                }
+                notifyNativeKeepAlive();
+              };
+
+              player.onplay = () => {
+                playBtn.classList.add("playing");
+                playIcon.style.display = "none";
+                pauseIcon.style.display = "block";
+                notifyNativeKeepAlive();
+              };
+              player.onpause = () => {
+                playBtn.classList.remove("playing");
+                playIcon.style.display = "block";
+                pauseIcon.style.display = "none";
+                notifyNativeKeepAlive();
+              };
+
+              let deferredPrompt;
+              const installPopup = document.getElementById("installPopup");
+              const installBtn = document.getElementById("installBtn");
+
+              window.addEventListener("beforeinstallprompt", (e) => {
+                if (localStorage.getItem("biharFMInstalled")) return;
+                e.preventDefault();
+                deferredPrompt = e;
+                setTimeout(() => installPopup.classList.add("show"), 2000);
+              });
+
+              installBtn.onclick = async () => {
+                installPopup.classList.remove("show");
+                if (deferredPrompt) {
+                  deferredPrompt.prompt();
+                  const res = await deferredPrompt.userChoice;
+                  if (res.outcome === "accepted") {
+                    localStorage.setItem("biharFMInstalled", "true");
+                  }
+                  deferredPrompt = null;
+                }
+              };
+
+              updateFullscreenButtonUI();
+              applyCoverImage(DEFAULT_COVER);
+              renderSlideContent();
+              connectWS();
+            </script>
+          </body>
+          </html>
+          EOF
+
+      - name: Configure Android Fullscreen, PiP & KeepAlive Foreground Service
+        run: |
+          MAIN_ACTIVITY_JAVA=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          PKG_DIR=$(dirname "$MAIN_ACTIVITY_JAVA")
+          PKG_NAME=$(grep -oE '^package [a-zA-Z0-9_.]+' "$MAIN_ACTIVITY_JAVA" | awk '{print $2}')
+
+          cat << EOF > "$PKG_DIR/ListenerKeepAliveService.java"
+          package $PKG_NAME;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.wifi.WifiManager;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+
+          public class ListenerKeepAliveService extends Service {
+              private static final String CHANNEL_ID = "biharfm_keepalive_channel";
+              private PowerManager.WakeLock wakeLock;
+              private WifiManager.WifiLock wifiLock;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannel();
+                  PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                  if (pm != null && wakeLock == null) {
+                      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BiharFM::KeepAliveWake");
+                      wakeLock.acquire();
+                  }
+                  WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                  if (wm != null && wifiLock == null) {
+                      wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BiharFM::KeepAliveWifi");
+                      wifiLock.acquire();
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  Intent openIntent = new Intent(this, MainActivity.class);
+                  openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent pi = PendingIntent.getActivity(this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE);
+
+                  Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setContentTitle("Bihar FM")
+                      .setContentText("Live stream active • Dev Vivek Masona")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentIntent(pi)
+                      .setOngoing(true)
+                      .build();
+
+                  startForeground(202, n);
+                  return START_STICKY;
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+                  if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              private void createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(
+                          CHANNEL_ID, "BiharFM Live KeepAlive", NotificationManager.IMPORTANCE_LOW
+                      );
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+              }
+          }
+          EOF
+
+          cat << EOF > "$MAIN_ACTIVITY_JAVA"
+          package $PKG_NAME;
+
+          import android.app.PendingIntent;
+          import android.app.PictureInPictureParams;
+          import android.app.RemoteAction;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.res.Configuration;
+          import android.graphics.Color;
+          import android.graphics.drawable.Icon;
+          import android.media.AudioManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.util.Rational;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class MainActivity extends BridgeActivity {
+              private static final String ACTION_PIP_PLAY = "com.biharfm.radio.ACTION_PIP_PLAY";
+              private static volatile boolean isLiveActive = false;
+              private BroadcastReceiver pipPlayReceiver;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(PipKeepAlivePlugin.class);
+                  super.onCreate(savedInstanceState);
+                  setVolumeControlStream(AudioManager.STREAM_MUSIC);
+                  applyImmersiveFullScreen();
+
+                  pipPlayReceiver = new BroadcastReceiver() {
+                      @Override
+                      public void onReceive(Context context, Intent intent) {
+                          if (ACTION_PIP_PLAY.equals(intent.getAction())) {
+                              triggerWebPlay();
+                          }
+                      }
+                  };
+
+                  IntentFilter filter = new IntentFilter(ACTION_PIP_PLAY);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      registerReceiver(pipPlayReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                  } else {
+                      registerReceiver(pipPlayReceiver, filter);
+                  }
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  applyImmersiveFullScreen();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      applyImmersiveFullScreen();
+                  }
+              }
+
+              private void applyImmersiveFullScreen() {
+                  if (isInPictureInPictureMode()) return;
+                  Window window = getWindow();
+                  if (window == null) return;
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      window.getAttributes().layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                  }
+
+                  window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                  window.setStatusBarColor(Color.TRANSPARENT);
+                  window.setNavigationBarColor(Color.TRANSPARENT);
+
+                  WindowCompat.setDecorFitsSystemWindows(window, false);
+                  View decorView = window.getDecorView();
+                  WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decorView);
+                  if (controller != null) {
+                      controller.hide(WindowInsetsCompat.Type.systemBars());
+                      controller.setSystemBarsBehavior(
+                          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                      );
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (pipPlayReceiver != null) {
+                      try { unregisterReceiver(pipPlayReceiver); } catch (Exception ignored) {}
+                      pipPlayReceiver = null;
+                  }
+                  super.onDestroy();
+              }
+
+              private void triggerWebPlay() {
+                  if (getBridge() == null || getBridge().getWebView() == null) return;
+                  getBridge().getWebView().post(() ->
+                      getBridge().getWebView().evaluateJavascript(
+                          "var p=document.getElementById('player');var b=document.getElementById('playPauseBtn');if(p&&p.srcObject&&p.paused){p.play().catch(function(){});}else if(b){b.click();}",
+                          null
+                      )
+                  );
+              }
+
+              private void notifyWebPipState(boolean inPip) {
+                  if (getBridge() == null || getBridge().getWebView() == null) return;
+                  final String js = "window.dispatchEvent(new CustomEvent('pipModeChange',{detail:{active:" + inPip + "}}));";
+                  getBridge().getWebView().post(() ->
+                      getBridge().getWebView().evaluateJavascript(js, null)
+                  );
+              }
+
+              private PictureInPictureParams buildPipParams() {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null;
+                  PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+                      .setAspectRatio(new Rational(16, 9));
+
+                  Intent playIntent = new Intent(ACTION_PIP_PLAY);
+                  playIntent.setPackage(getPackageName());
+                  PendingIntent pi = PendingIntent.getBroadcast(
+                      this,
+                      1001,
+                      playIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  Icon icon = Icon.createWithResource(this, android.R.drawable.ic_media_play);
+                  List<RemoteAction> actions = new ArrayList<>();
+                  actions.add(new RemoteAction(icon, "Play", "Play", pi));
+                  builder.setActions(actions);
+                  return builder.build();
+              }
+
+              private boolean tryEnterLivePip() {
+                  if (!isLiveActive) return false;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      PictureInPictureParams params = buildPipParams();
+                      if (params != null) {
+                          try {
+                              return enterPictureInPictureMode(params);
+                          } catch (Exception ignored) {}
+                      }
+                  }
+                  return false;
+              }
+
+              @Override
+              public void onUserLeaveHint() {
+                  super.onUserLeaveHint();
+                  tryEnterLivePip();
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (tryEnterLivePip()) return;
+                  moveTaskToBack(true);
+              }
+
+              @Override
+              public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+                  super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+                  notifyWebPipState(isInPictureInPictureMode);
+                  if (!isInPictureInPictureMode) {
+                      applyImmersiveFullScreen();
+                  }
+              }
+
+              @CapacitorPlugin(name = "PipKeepAlive")
+              public static class PipKeepAlivePlugin extends Plugin {
+                  @PluginMethod
+                  public void syncLiveState(PluginCall call) {
+                      boolean live = Boolean.TRUE.equals(call.getBoolean("live", false));
+                      isLiveActive = live;
+
+                      Context ctx = getContext();
+                      Intent svcIntent = new Intent(ctx, ListenerKeepAliveService.class);
+                      svcIntent.putExtra("title", "Bihar FM");
+
+                      if (live) {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                              ctx.startForegroundService(svcIntent);
+                          } else {
+                              ctx.startService(svcIntent);
+                          }
+                      } else {
+                          ctx.stopService(svcIntent);
+                      }
+
+                      if (getActivity() instanceof MainActivity && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          MainActivity act = (MainActivity) getActivity();
+                          PictureInPictureParams params = act.buildPipParams();
+                          if (params != null) {
+                              try { act.setPictureInPictureParams(params); } catch (Exception ignored) {}
+                          }
+                      }
+                      call.resolve();
+                  }
+              }
+          }
+          EOF
+
+          python3 - << 'PY'
+          from pathlib import Path
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />'
+          ]
+          for p in perms:
+              if p not in xml:
+                  xml = xml.replace("<application", p + "\n    <application", 1)
+
+          if 'android:supportsPictureInPicture="true"' not in xml:
+              xml = xml.replace("<activity", '<activity android:supportsPictureInPicture="true"', 1)
+
+          service_tag = '<service android:name=".ListenerKeepAliveService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
+          if service_tag not in xml:
+              xml = xml.replace("</application>", "    " + service_tag + "\n    </application>", 1)
+
+          manifest_path.write_text(xml, encoding="utf-8")
+          PY
+
+      - name: Sync Capacitor & Build Debug APK
+        run: |
+          ./node_modules/.bin/cap sync android
+          cat << 'INIT_EOF' > /tmp/maven-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                      maven { url = uri("https://repo1.maven.org/maven2/") }
+                      google()
+                      mavenCentral()
+                  }
+              }
+              repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  maven { url = uri("https://repo1.maven.org/maven2/") }
+                  google()
+                  mavenCentral()
+              }
+          }
+          INIT_EOF
+
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --init-script /tmp/maven-mirror.gradle --no-daemon
+
+      - name: Upload BiharFM APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: biharfm-live-radio-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
