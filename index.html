@@ -33,13 +33,13 @@
       user-select: none;
     }
 
-    /* Full-Screen App Shell */
+    /* Full-Screen App Shell (Using 100% / 100vh instead of 100dvh to stop Smart TV browser resize flicker) */
     .app-shell {
       position: fixed;
       inset: 0;
       z-index: 10;
-      width: 100vw;
-      height: 100dvh;
+      width: 100%;
+      height: 100%;
       background: #0e0e11;
       overflow: hidden;
       display: flex;
@@ -54,7 +54,6 @@
       width: 100%;
       height: 100%;
       z-index: 1;
-      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
     }
 
     .hero-image {
@@ -65,7 +64,6 @@
       object-fit: cover;
       object-position: center 20%;
       filter: contrast(1.06) saturate(1.12) brightness(0.95);
-      transition: opacity 0.5s ease, transform 0.8s ease, object-position 0.5s ease;
     }
 
     /* Moody Grayscale Spotlight & Crimson Headphone Rim Overlay */
@@ -94,15 +92,11 @@
         rgba(9, 9, 11, 0.96) 68%,
         #08080a 100%
       );
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
-      mask-image: linear-gradient(to bottom, transparent 0%, black 34%);
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 34%);
       z-index: 4;
       pointer-events: none;
     }
 
-    /* Top Subtle Glassmorphic Status & Credits Header */
+    /* Top Solid/Translucent Status & Credits Header (Zero backdrop-filter flicker on 1GB Smart TVs) */
     .top-header-layer {
       position: relative;
       z-index: 10;
@@ -120,10 +114,8 @@
       gap: 8px;
       padding: 8px 14px;
       border-radius: 999px;
-      background: rgba(20, 20, 23, 0.68);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(18, 18, 22, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
     }
 
@@ -161,7 +153,7 @@
       color: #e4e4e7;
       padding: 3px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
@@ -174,8 +166,8 @@
       color: #ffffff;
       padding: 3px 9px;
       border-radius: 999px;
-      background: rgba(255, 30, 45, 0.18);
-      border: 1px solid rgba(255, 30, 45, 0.45);
+      background: rgba(255, 30, 45, 0.2);
+      border: 1px solid rgba(255, 30, 45, 0.48);
       white-space: nowrap;
     }
 
@@ -185,15 +177,9 @@
       border-radius: 999px;
       background: #ff1e2d;
       box-shadow: 0 0 10px #ff1e2d;
-      animation: livePulse 1.5s ease-in-out infinite;
     }
 
-    @keyframes livePulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.35); opacity: 0.65; }
-    }
-
-    /* Animated Developer & Powered By Strip */
+    /* Static Crisp Developer & Powered By Strip (Zero GPU Repaint Loop) */
     .credits-strip {
       display: flex;
       align-items: center;
@@ -206,32 +192,12 @@
     .dev-animated-name {
       font-weight: 700;
       letter-spacing: 0.02em;
-      background: linear-gradient(
-        90deg,
-        #ffffff 0%,
-        #ff4d5a 35%,
-        #ff1e2d 65%,
-        #e4e4e7 100%
-      );
-      background-size: 220% auto;
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      animation: neonShimmer 3.4s linear infinite, devFloat 2.8s ease-in-out infinite;
+      color: #ff4d5a;
       white-space: nowrap;
     }
 
-    @keyframes neonShimmer {
-      0% { background-position: 0% center; }
-      100% { background-position: 220% center; }
-    }
-
-    @keyframes devFloat {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-1.5px); }
-    }
-
     .powered-by {
-      color: rgba(212, 212, 216, 0.78);
+      color: rgba(212, 212, 216, 0.85);
       font-weight: 500;
       white-space: nowrap;
     }
@@ -264,14 +230,9 @@
       margin-bottom: 6px;
     }
 
-    /* Text Transition Animation */
+    /* Steady Rock-Solid Typography (No background-clip:text or drop-shadow flicker on Smart TVs) */
     .text-block {
-      transition: opacity 0.32s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .text-block.switching {
-      opacity: 0;
-      transform: translateY(10px);
+      opacity: 1;
     }
 
     .headline {
@@ -280,13 +241,8 @@
       font-size: clamp(1.85rem, 7.2vw, 2.35rem);
       line-height: 1.15;
       letter-spacing: -0.02em;
-      background: linear-gradient(120deg, #ff2a4b 0%, #ff6b81 36%, #ffd166 72%, #5ce1e6 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      color: transparent;
+      color: #ff4b63;
       margin: 0 0 10px 0;
-      filter: drop-shadow(0 4px 18px rgba(255, 42, 75, 0.28));
     }
 
     .subtitle {
@@ -297,7 +253,6 @@
       color: #ffffff;
       margin: 0;
       max-width: 360px;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
     }
 
     /* Bottom Navigation Bar */
@@ -309,7 +264,7 @@
       gap: 12px;
     }
 
-    /* Pagination Dots & Active Crimson Gradient Pill */
+    /* Pagination Dots & Active Crimson Pill */
     .pagination {
       display: flex;
       align-items: center;
@@ -324,36 +279,24 @@
       border-radius: 999px;
       background-color: rgba(255, 255, 255, 0.85);
       cursor: pointer;
-      transition: all 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
-      position: relative;
       outline: none;
     }
 
-    .dot-btn:hover {
-      transform: scale(1.12);
-    }
-
-    /* Active Elongated Crimson-Red Neon Pill */
     .dot-btn.active {
       width: 36px;
       background: linear-gradient(90deg, #ff1e2d 0%, #e60023 60%, #ff5c67 100%);
-      box-shadow: 0 0 14px rgba(255, 30, 45, 0.68);
     }
 
-    /* Glassmorphic Pill Container for Manual Slide Controls + Play/Pause Button */
+    /* Pill Container for Manual Slide Controls + Play/Pause Button */
     .nav-pill-group {
       display: flex;
       align-items: center;
       gap: 8px;
       padding: 5px;
       border-radius: 999px;
-      background: rgba(26, 26, 30, 0.68);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow:
-        0 10px 28px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      background: rgba(22, 22, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
     }
 
     /* Circular Action Buttons */
@@ -365,85 +308,48 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background 0.25s ease;
       outline: none;
       position: relative;
     }
 
     .circle-btn:active {
-      transform: scale(0.92);
+      transform: scale(0.95);
     }
 
     /* Manual Prev/Next Slide Buttons */
     .btn-slide-nav {
       width: 44px;
       height: 44px;
-      background: rgba(18, 18, 21, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(32, 32, 38, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: #ffffff;
     }
 
     .btn-slide-nav:hover {
-      background: rgba(38, 38, 44, 0.9);
-      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(48, 48, 56, 1);
+      border-color: rgba(255, 255, 255, 0.45);
     }
 
-    /* Play/Pause Button (Vibrant Crimson-Red Neon Gradient) */
+    /* Play/Pause Button (Vibrant Crimson-Red Gradient) */
     .btn-play {
       border: none;
       background: linear-gradient(135deg, #ff1e2d 0%, #d90429 60%, #ff4d5a 100%);
       color: #ffffff;
-      box-shadow:
-        0 4px 20px rgba(255, 30, 45, 0.55),
-        inset 0 1px 1px rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 18px rgba(255, 30, 45, 0.45);
     }
 
-    .btn-play:hover {
-      transform: translateY(-1px) scale(1.03);
-      box-shadow:
-        0 6px 26px rgba(255, 30, 45, 0.78),
-        0 0 18px rgba(255, 30, 45, 0.45);
-    }
-
-    .btn-play.playing::after {
-      content: "";
-      position: absolute;
-      inset: -4px;
-      border-radius: 999px;
-      border: 2px solid rgba(255, 30, 45, 0.88);
-      animation: playRipple 1.6s ease-out infinite;
-      pointer-events: none;
-    }
-
-    @keyframes playRipple {
-      0% { transform: scale(1); opacity: 0.9; }
-      100% { transform: scale(1.42); opacity: 0; }
-    }
-
-    /* Subtle Pulse Animation on Headphone Ring SVG */
-    @keyframes neonPulse {
-      0%, 100% {
-        opacity: 0.82;
-        filter: drop-shadow(0 0 8px rgba(255, 30, 45, 0.85));
-      }
-      50% {
-        opacity: 1;
-        filter: drop-shadow(0 0 18px rgba(255, 45, 60, 1));
-      }
-    }
-
-    .neon-glow-pulse {
-      animation: neonPulse 3s ease-in-out infinite;
+    .btn-play.playing {
+      box-shadow: 0 0 0 3px rgba(255, 30, 45, 0.45), 0 4px 20px rgba(255, 30, 45, 0.65);
     }
 
     /* =========================================================================
-       TABLET LOOK (700px - 1099px): Split Studio Stage + Glass Console
+       TABLET LOOK (700px - 1099px): Split Studio Stage + Solid Dark Console
        ========================================================================= */
     @media (min-width: 700px) and (max-width: 1099px) {
       .app-shell {
         background:
-          radial-gradient(circle at 28% 34%, rgba(255, 30, 45, 0.22), transparent 44%),
-          radial-gradient(circle at 78% 72%, rgba(92, 225, 230, 0.12), transparent 48%),
+          radial-gradient(circle at 28% 34%, rgba(255, 30, 45, 0.2), transparent 44%),
+          radial-gradient(circle at 78% 72%, rgba(92, 225, 230, 0.1), transparent 48%),
           #09090d;
       }
 
@@ -453,7 +359,7 @@
 
       .status-strip {
         padding: 10px 18px;
-        background: rgba(18, 18, 24, 0.76);
+        background: rgba(18, 18, 24, 0.92);
         border-color: rgba(255, 255, 255, 0.16);
       }
 
@@ -467,10 +373,8 @@
         height: calc(100% - 334px);
         border-radius: 32px;
         overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow:
-          0 24px 70px rgba(0, 0, 0, 0.78),
-          0 0 42px rgba(255, 30, 45, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
       }
 
       .hero-image {
@@ -486,13 +390,9 @@
         margin: 0 auto 24px auto;
         padding: 24px 28px;
         border-radius: 30px;
-        background: rgba(16, 16, 22, 0.84);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        backdrop-filter: blur(22px);
-        -webkit-backdrop-filter: blur(22px);
-        box-shadow:
-          0 20px 60px rgba(0, 0, 0, 0.75),
-          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        background: rgba(16, 16, 22, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
         gap: 18px;
       }
 
@@ -512,8 +412,8 @@
     @media (min-width: 1100px) and (max-width: 1799px) {
       .app-shell {
         background:
-          radial-gradient(circle at 72% 45%, rgba(255, 30, 45, 0.24), transparent 42%),
-          radial-gradient(circle at 22% 75%, rgba(92, 225, 230, 0.14), transparent 46%),
+          radial-gradient(circle at 72% 45%, rgba(255, 30, 45, 0.22), transparent 42%),
+          radial-gradient(circle at 22% 75%, rgba(92, 225, 230, 0.12), transparent 46%),
           #07070a;
       }
 
@@ -528,7 +428,7 @@
         flex: 1;
         max-width: 540px;
         padding: 10px 18px;
-        background: rgba(18, 18, 24, 0.74);
+        background: rgba(18, 18, 24, 0.92);
       }
 
       .brand-title {
@@ -539,8 +439,8 @@
         gap: 18px;
         padding: 8px 16px;
         border-radius: 999px;
-        background: rgba(18, 18, 24, 0.65);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(18, 18, 24, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         font-size: 0.82rem;
       }
 
@@ -554,10 +454,8 @@
         height: calc(100% - 122px);
         border-radius: 36px;
         overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        box-shadow:
-          0 30px 90px rgba(0, 0, 0, 0.85),
-          0 0 60px rgba(255, 30, 45, 0.22);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85);
       }
 
       .hero-image {
@@ -566,7 +464,7 @@
 
       .cyberpunk-lighting {
         background:
-          radial-gradient(circle at 50% 30%, rgba(255, 30, 45, 0.26) 0%, transparent 45%),
+          radial-gradient(circle at 50% 30%, rgba(255, 30, 45, 0.24) 0%, transparent 45%),
           linear-gradient(180deg, rgba(14, 14, 18, 0.35) 0%, rgba(12, 12, 15, 0.1) 50%, rgba(8, 8, 11, 0.78) 100%);
       }
 
@@ -574,20 +472,16 @@
         display: none;
       }
 
-      /* Left-Side Glass Control Deck on Laptop/Desktop */
+      /* Left-Side Solid Studio Control Deck on Laptop/Desktop */
       .content-layer {
         width: calc(100% - min(46vw, 640px) - 116px);
         max-width: 720px;
         margin: auto 0 36px 44px;
         padding: 36px 40px;
         border-radius: 36px;
-        background: rgba(16, 16, 22, 0.78);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        backdrop-filter: blur(24px);
-        -webkit-backdrop-filter: blur(24px);
-        box-shadow:
-          0 25px 75px rgba(0, 0, 0, 0.8),
-          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        background: rgba(16, 16, 22, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 25px 75px rgba(0, 0, 0, 0.8);
         gap: 28px;
       }
 
@@ -621,14 +515,11 @@
     }
 
     /* =========================================================================
-       SMART TV / BIG SCREEN LOOK (1800px+): Cinema Broadcast Stage
+       SMART TV / BIG SCREEN LOOK (1800px+): Flicker-Free Cinema Broadcast Stage
        ========================================================================= */
     @media (min-width: 1800px) {
       .app-shell {
-        background:
-          radial-gradient(circle at 75% 42%, rgba(255, 30, 45, 0.28), transparent 44%),
-          radial-gradient(circle at 20% 78%, rgba(255, 209, 102, 0.11), transparent 48%),
-          #050507;
+        background: #060609;
       }
 
       .top-header-layer {
@@ -642,7 +533,7 @@
         max-width: 760px;
         padding: 14px 26px;
         gap: 16px;
-        background: rgba(16, 16, 22, 0.8);
+        background: #121218;
       }
 
       .brand-title {
@@ -658,8 +549,8 @@
         gap: 24px;
         padding: 12px 24px;
         border-radius: 999px;
-        background: rgba(16, 16, 22, 0.72);
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #121218;
+        border: 1px solid rgba(255, 255, 255, 0.16);
         font-size: 1rem;
       }
 
@@ -672,10 +563,7 @@
         height: calc(100% - 174px);
         border-radius: 44px;
         overflow: hidden;
-        border: 2px solid rgba(255, 30, 45, 0.28);
-        box-shadow:
-          0 40px 120px rgba(0, 0, 0, 0.92),
-          0 0 90px rgba(255, 30, 45, 0.28);
+        border: 2px solid rgba(255, 30, 45, 0.35);
       }
 
       .hero-image {
@@ -692,13 +580,8 @@
         margin: auto 0 56px 68px;
         padding: 48px 54px;
         border-radius: 44px;
-        background: rgba(15, 15, 21, 0.82);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        backdrop-filter: blur(28px);
-        -webkit-backdrop-filter: blur(28px);
-        box-shadow:
-          0 32px 96px rgba(0, 0, 0, 0.88),
-          inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        background: #111117;
+        border: 1px solid rgba(255, 255, 255, 0.18);
         gap: 36px;
       }
 
@@ -750,34 +633,30 @@
       position: absolute;
       top: calc(86px + env(safe-area-inset-top, 0px));
       left: 50%;
-      transform: translateX(-50%) translateY(-20px);
+      transform: translateX(-50%);
       z-index: 30;
       padding: 9px 16px;
       border-radius: 999px;
-      background: rgba(20, 20, 24, 0.92);
-      border: 1px solid rgba(255, 30, 45, 0.48);
-      backdrop-filter: blur(12px);
+      background: #14141a;
+      border: 1px solid rgba(255, 30, 45, 0.55);
       color: #fff;
       font-size: 0.78rem;
       font-weight: 500;
       white-space: nowrap;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
-      opacity: 0;
+      display: none;
       pointer-events: none;
     }
 
     .toast-banner.show {
-      transform: translateX(-50%) translateY(0);
-      opacity: 1;
+      display: block;
     }
 
     /* Retry Overlay */
     #retryOverlay {
       position: fixed;
       inset: 0;
-      background: rgba(9, 9, 11, 0.92);
-      backdrop-filter: blur(14px);
+      background: rgba(9, 9, 11, 0.96);
       color: #fff;
       font-size: 1.05rem;
       display: none;
@@ -804,12 +683,10 @@
       position: fixed;
       left: 50%;
       top: 50%;
-      transform: translate(-50%, -50%) scale(0.92);
+      transform: translate(-50%, -50%);
       width: min(320px, 88vw);
-      background: rgba(18, 18, 22, 0.95);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #141419;
+      border: 1px solid rgba(255, 255, 255, 0.16);
       padding: 18px 20px;
       border-radius: 22px;
       z-index: 10010;
@@ -818,14 +695,10 @@
       flex-direction: column;
       gap: 8px;
       color: #ffffff;
-      transition: transform 0.18s ease, opacity 0.18s ease;
-      opacity: 0;
     }
 
     .longpress-popup.show {
       display: flex;
-      transform: translate(-50%, -50%) scale(1);
-      opacity: 1;
     }
 
     .longpress-popup h4 {
@@ -879,43 +752,28 @@
       color: #fff;
     }
 
-    @keyframes shake {
-      0% { transform: translate(-50%, -50%) translateX(0); }
-      25% { transform: translate(-50%, -50%) translateX(-6px); }
-      50% { transform: translate(-50%, -50%) translateX(6px); }
-      75% { transform: translate(-50%, -50%) translateX(-4px); }
-      100% { transform: translate(-50%, -50%) translateX(0); }
-    }
-
-    .longpress-popup.wrong {
-      animation: shake 0.35s;
-    }
-
     /* Install Popup */
     .install-popup {
       position: fixed;
-      bottom: -220px;
+      bottom: 16px;
       left: 50%;
       transform: translateX(-50%);
       width: min(390px, calc(100vw - 24px));
-      background: rgba(18, 18, 22, 0.95);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #141419;
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 24px;
       color: #fff;
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.82);
       padding: 18px 20px;
-      transition: bottom 0.4s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 9999;
-      display: flex;
+      display: none;
       flex-direction: column;
       align-items: center;
       text-align: center;
     }
 
     .install-popup.show {
-      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      display: flex;
     }
 
     .install-popup h3 {
@@ -989,13 +847,6 @@
             <stop offset="55%" stop-color="#4e4e53" />
             <stop offset="100%" stop-color="#1a1a1d" />
           </linearGradient>
-          <filter id="crimsonNeonBlur" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
         <!-- Moody Grayscale Radial Spotlight Backdrop -->
@@ -1010,7 +861,7 @@
         <!-- Subtle Closed Eyelash, Eyebrow & Red Under-Eye Glow -->
         <path d="M 122 246 Q 134 242 146 247" fill="none" stroke="#141416" stroke-width="5.5" stroke-linecap="round" />
         <path d="M 124 263 Q 134 268 143 263" fill="none" stroke="#111113" stroke-width="3" stroke-linecap="round" />
-        <circle cx="131" cy="272" r="3" fill="#ff1e2d" filter="url(#crimsonNeonBlur)" opacity="0.85" />
+        <circle cx="131" cy="272" r="3" fill="#ff1e2d" opacity="0.9" />
         <path d="M 118 323 Q 127 325 135 322" fill="none" stroke="#222226" stroke-width="2.2" stroke-linecap="round" />
 
         <!-- Dark Coat / Torso Silhouette -->
@@ -1047,9 +898,9 @@
         <rect x="202" y="166" width="32" height="22" rx="4" fill="#16161a" stroke="#2e2e34" stroke-width="1.2" />
 
         <!-- Headphone Earcup & Glowing Crimson Neon Ring -->
-        <g class="neon-glow-pulse" filter="url(#crimsonNeonBlur)">
-          <ellipse cx="222" cy="252" rx="34" ry="48" fill="#101013" stroke="#ff1e2d" stroke-width="2.2" />
-          <ellipse cx="222" cy="252" rx="26" ry="38" fill="#0c0c0e" stroke="#ff1e2d" stroke-width="3.6" />
+        <g>
+          <ellipse cx="222" cy="252" rx="34" ry="48" fill="#101013" stroke="#ff1e2d" stroke-width="2.4" />
+          <ellipse cx="222" cy="252" rx="26" ry="38" fill="#0c0c0e" stroke="#ff1e2d" stroke-width="4" />
           <ellipse cx="222" cy="252" rx="18" ry="27" fill="#141417" />
         </g>
 
@@ -1058,9 +909,8 @@
           d="M 222 300 L 222 314 C 224 342, 232 372, 224 402 C 216 432, 188 456, 168 486"
           fill="none"
           stroke="#ff1e2d"
-          stroke-width="1.8"
+          stroke-width="2"
           stroke-linecap="round"
-          filter="url(#crimsonNeonBlur)"
         />
       </svg>
 
@@ -1078,7 +928,7 @@
     <div class="cyberpunk-lighting" aria-hidden="true"></div>
     <div class="bottom-fade" aria-hidden="true"></div>
 
-    <!-- Top Subtle Glassmorphic Status & Credits Header -->
+    <!-- Top Solid Status & Credits Header -->
     <header class="top-header-layer">
       <div class="status-strip">
         <div class="brand-group">
@@ -1247,30 +1097,25 @@
         kicker: "BiharFM • Neon Soundwave",
         title: "Soul of Bihar,<br />Neon Beats",
         subtitle: "From classic Maithili & Bhojpuri melodies to late-night electronic vibes—tune in wherever you are.",
-        scale: "scale(1.04)",
         useLiveMeta: false
       },
       {
         kicker: "BiharFM • 24/7 Live Radio",
         title: null,
         subtitle: null,
-        scale: "scale(1)",
         useLiveMeta: true
       },
       {
         kicker: "BiharFM • Vidofy Stream",
         title: "Low-Latency Live<br />Audio Stream",
         subtitle: "Real-time WebRTC audio powered by Vidofy with instant stream sync and zero-lag playback.",
-        scale: "scale(1.05)",
         useLiveMeta: false
       }
     ];
 
     let currentSlide = 1;
-    const textBlock = document.getElementById("textBlock");
     const slideKicker = document.getElementById("slideKicker");
     const slideSubtitle = document.getElementById("slideSubtitle");
-    const heroArtwork = document.getElementById("heroArtwork");
     const dotButtons = document.querySelectorAll(".dot-btn");
     const prevSlideBtn = document.getElementById("prevSlideBtn");
     const nextSlideBtn = document.getElementById("nextSlideBtn");
@@ -1287,14 +1132,16 @@
 
     function renderSlideContent() {
       const data = biharFmSlides[currentSlide];
-      slideKicker.textContent = data.kicker;
+      if (slideKicker.textContent !== data.kicker) {
+        slideKicker.textContent = data.kicker;
+      }
 
       if (data.useLiveMeta) {
-        songTitle.textContent = liveTrackTitle;
-        slideSubtitle.textContent = liveTrackSubtitle;
+        if (songTitle.textContent !== liveTrackTitle) songTitle.textContent = liveTrackTitle;
+        if (slideSubtitle.textContent !== liveTrackSubtitle) slideSubtitle.textContent = liveTrackSubtitle;
       } else {
-        songTitle.innerHTML = data.title;
-        slideSubtitle.textContent = data.subtitle;
+        if (songTitle.innerHTML !== data.title) songTitle.innerHTML = data.title;
+        if (slideSubtitle.textContent !== data.subtitle) slideSubtitle.textContent = data.subtitle;
       }
     }
 
@@ -1309,13 +1156,7 @@
         btn.setAttribute("aria-selected", isActive ? "true" : "false");
       });
 
-      heroArtwork.style.transform = biharFmSlides[currentSlide].scale;
-
-      textBlock.classList.add("switching");
-      setTimeout(() => {
-        renderSlideContent();
-        textBlock.classList.remove("switching");
-      }, 170);
+      renderSlideContent();
     }
 
     // Manual Dot Click
@@ -1386,18 +1227,22 @@
       if (lpInput.value === "vk007") {
         window.location.href = "/cast";
       } else {
-        lpPopup.classList.add("wrong");
-        setTimeout(() => lpPopup.classList.remove("wrong"), 400);
+        lpInput.value = "";
+        lpInput.placeholder = "Wrong Password";
       }
     };
 
     /* ================= TIME COUNTER ================= */
+    let lastSeconds = -1;
     setInterval(() => {
       if (player && !isNaN(player.currentTime)) {
         const t = Math.floor(player.currentTime);
-        const m = String(Math.floor(t / 60)).padStart(2, "0");
-        const s = String(t % 60).padStart(2, "0");
-        timeCounter.textContent = `${m}:${s}`;
+        if (t !== lastSeconds) {
+          lastSeconds = t;
+          const m = String(Math.floor(t / 60)).padStart(2, "0");
+          const s = String(t % 60).padStart(2, "0");
+          timeCounter.textContent = `${m}:${s}`;
+        }
       }
     }, 1000);
 
