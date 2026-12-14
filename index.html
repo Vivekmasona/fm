@@ -1,919 +1,1351 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>BiharFM • Live</title>
+```html
+  <!-- PWA Setup -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="192.png" />
 
-<!-- ✅ PWA Setup -->
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2db8da">
-<link rel="apple-touch-icon" href="192.png">
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js')
-    .then(() => console.log('✅ Service Worker Registered'))
-    .catch(console.error);
-}
-</script>
+  <!-- Performance Hints -->
+  <link rel="preconnect" href="wss://fmconnector.onrender.com" />
+  <link rel="preload" as="image" href="1000299222.jpg" />
 
-<!-- ⚡ Performance Hints -->
-<meta http-equiv="Cache-Control" content="max-age=3600, must-revalidate">
-<link rel="preconnect" href="wss://fmconnector.onrender.com">
-<link rel="preload" as="image" href="https://i.ibb.co/Xrv9T57F/happy-woman-listening-music-with-headphones-932695-5594.jpg">
+  <style>
+    /* Base Reset & Typography */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-<style>
-:root {
-  --accent: #ff2b2b;
-  --holo: #2db8da;
-  --holo-border: rgba(45, 184, 218, 0.36);
-  --glass: rgba(12, 18, 26, 0.72);
-  --glass-dark: rgba(6, 10, 15, 0.88);
-  --text: #f4fbff;
-  --muted: #97b5c4;
-  --bg: #000000;
-}
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #09090b;
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+    /* Ambient Desktop Background Glow */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 42% 32%, rgba(255, 30, 45, 0.14), transparent 46%),
+        radial-gradient(circle at 65% 65%, rgba(120, 120, 126, 0.1), transparent 52%),
+        #09090b;
+      z-index: 0;
+      pointer-events: none;
+    }
 
-body {
-  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(45, 184, 218, 0.16), transparent 48%),
-    var(--bg);
-  color: var(--text);
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
-  position: relative;
-}
+    /* Mobile App Frame Container */
+    .app-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100dvh;
+      max-width: 100%;
+      background: #141416;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
 
-/* Subtle Hologram Grid */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(45, 184, 218, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(45, 184, 218, 0.045) 1px, transparent 1px);
-  background-size: 32px 32px;
-  pointer-events: none;
-  z-index: 1;
-}
+    /* Framed Mobile Presentation on Tablet & Desktop */
+    @media (min-width: 500px) {
+      .app-shell {
+        width: 412px;
+        height: 860px;
+        max-height: 94vh;
+        border-radius: 38px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow:
+          0 30px 90px rgba(0, 0, 0, 0.88),
+          0 0 55px rgba(255, 30, 45, 0.16),
+          inset 0 1px 1px rgba(255, 255, 255, 0.14);
+      }
+    }
 
-.top {
-  flex: 0 0 43%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 14px 6px 14px;
-  gap: 10px;
-  z-index: 5;
-  position: relative;
-}
+    /* Fullscreen Hero Artwork Layer */
+    .hero-artwork {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+    }
 
-header {
-  width: 100%;
-  min-height: 48px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: var(--glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--holo-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-}
+    .hero-image {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 20%;
+      filter: contrast(1.06) saturate(1.12) brightness(0.95);
+      transition: opacity 0.5s ease, transform 0.8s ease;
+    }
 
-.logo {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-}
+    /* Moody Grayscale Spotlight & Crimson Headphone Rim Overlay */
+    .cyberpunk-lighting {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 31%, rgba(255, 30, 45, 0.22) 0%, transparent 38%),
+        radial-gradient(circle at 48% 36%, rgba(165, 165, 170, 0.12) 0%, transparent 55%),
+        linear-gradient(180deg, rgba(16, 16, 18, 0.65) 0%, rgba(16, 16, 18, 0.05) 34%, rgba(12, 12, 14, 0.84) 70%, #09090b 100%);
+      pointer-events: none;
+      z-index: 3;
+    }
 
-.logo span:first-child {
-  color: #ffffff;
-}
+    /* Smooth Bottom Vignette Fade for Crisp Typography */
+    .bottom-fade {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 55%;
+      background: linear-gradient(
+        180deg,
+        rgba(10, 10, 12, 0) 0%,
+        rgba(11, 11, 13, 0.74) 36%,
+        rgba(9, 9, 11, 0.96) 68%,
+        #08080a 100%
+      );
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 34%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 34%);
+      z-index: 4;
+      pointer-events: none;
+    }
 
-.logo span:last-child {
-  color: var(--holo);
-  text-shadow: 0 0 12px rgba(45, 184, 218, 0.65);
-}
+    /* Top Subtle Glassmorphic Status & Credits Header */
+    .top-header-layer {
+      position: relative;
+      z-index: 10;
+      padding: 16px 18px 8px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
 
-.header-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  min-width: 0;
-}
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(20, 20, 23, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+    }
 
-.time {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--holo);
-  background: rgba(45, 184, 218, 0.12);
-  border: 1px solid rgba(45, 184, 218, 0.28);
-  padding: 4px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
 
-.liveStatus {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(255, 43, 43, 0.14);
-  border: 1px solid rgba(255, 43, 43, 0.35);
-  padding: 4px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
+    .brand-title {
+      font-weight: 800;
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      white-space: nowrap;
+    }
 
-.liveDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-  position: relative;
-  flex-shrink: 0;
-}
+    .brand-title span {
+      color: #ff1e2d;
+      text-shadow: 0 0 12px rgba(255, 30, 45, 0.65);
+    }
 
-.liveDot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: rgba(255, 43, 43, 0.55);
-  animation: ripple 1.4s ease-out infinite;
-}
+    .meta-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
 
-@keyframes ripple {
-  0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(2.5); opacity: 0; }
-}
+    .timer-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #e4e4e7;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
 
-.song-info {
-  width: 100%;
-  max-width: 520px;
-  text-align: center;
-  padding: 12px 16px;
-  border-radius: 18px;
-  background: linear-gradient(155deg, rgba(45, 184, 218, 0.11), rgba(10, 16, 24, 0.78));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--holo-border);
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #ffffff;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 30, 45, 0.18);
+      border: 1px solid rgba(255, 30, 45, 0.45);
+      white-space: nowrap;
+    }
 
-.song-info::before {
-  content: "HOLOGRAM LIVE";
-  display: block;
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: var(--holo);
-  font-weight: 700;
-  margin-bottom: 3px;
-}
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #ff1e2d;
+      box-shadow: 0 0 10px #ff1e2d;
+      animation: livePulse 1.5s ease-in-out infinite;
+    }
 
-.song-info h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+    @keyframes livePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
 
-.song-info p {
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+    /* Animated Developer & Powered By Strip */
+    .credits-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 6px;
+      font-size: 0.72rem;
+    }
 
-.controls {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 24px;
-  padding-bottom: 4px;
-}
+    .dev-animated-name {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: linear-gradient(
+        90deg,
+        #ffffff 0%,
+        #ff4d5a 35%,
+        #ff1e2d 65%,
+        #e4e4e7 100%
+      );
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: neonShimmer 3.4s linear infinite, devFloat 2.8s ease-in-out infinite;
+      white-space: nowrap;
+    }
 
-.btn {
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-  background: var(--glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--holo-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
+    @keyframes neonShimmer {
+      0% { background-position: 0% center; }
+      100% { background-position: 220% center; }
+    }
 
-.btn:active {
-  transform: scale(0.94);
-  border-color: var(--holo);
-  box-shadow: 0 0 16px rgba(45, 184, 218, 0.5);
-}
+    @keyframes devFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-1.5px); }
+    }
 
-.btn svg {
-  width: 22px;
-  height: 22px;
-  fill: var(--text);
-}
+    .powered-by {
+      color: rgba(212, 212, 216, 0.78);
+      font-weight: 500;
+      white-space: nowrap;
+    }
 
-.play {
-  position: relative;
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--holo));
-  border: 1.5px solid rgba(255, 255, 255, 0.4);
-  box-shadow:
-    0 0 22px rgba(45, 184, 218, 0.35),
-    0 0 18px rgba(255, 43, 43, 0.35);
-}
+    .powered-by strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
 
-.play svg {
-  fill: #fff;
-  width: 30px;
-  height: 30px;
-}
+    /* Foreground Bottom Content Container */
+    .content-layer {
+      position: relative;
+      z-index: 10;
+      padding: 0 24px 32px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
 
-.play.playing::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid var(--holo);
-  background: rgba(45, 184, 218, 0.2);
-  animation: wavePulse 1.6s infinite ease-out;
-  z-index: -1;
-}
+    .now-playing-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ff3b47;
+      margin-bottom: 6px;
+    }
 
-@keyframes wavePulse {
-  0% { transform: scale(1); opacity: 0.9; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
+    /* Text Transition Animation */
+    .text-block {
+      transition: opacity 0.32s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
 
-.bottom {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  margin: 4px 14px 12px 14px;
-  border-radius: 22px;
-  border: 1px solid var(--holo-border);
-  background: #070b10;
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.75),
-    inset 0 0 24px rgba(45, 184, 218, 0.12);
-  z-index: 3;
-}
+    .text-block.switching {
+      opacity: 0;
+      transform: translateY(10px);
+    }
 
-.cover {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
-}
+    .headline {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.78rem, 7.2vw, 2.2rem);
+      line-height: 1.16;
+      letter-spacing: -0.02em;
+      background: linear-gradient(120deg, #ff2a4b 0%, #ff6b81 36%, #ffd166 72%, #5ce1e6 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+      margin: 0 0 10px 0;
+      filter: drop-shadow(0 4px 18px rgba(255, 42, 75, 0.28));
+    }
 
-.cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: contrast(1.06) saturate(1.15) brightness(0.92);
-}
+    .subtitle {
+      font-family: 'Inter', sans-serif;
+      font-weight: 400;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: #ffffff;
+      margin: 0;
+      max-width: 345px;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+    }
 
-.cover::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(45, 184, 218, 0.2) 0%,
-    rgba(0, 0, 0, 0.15) 50%,
-    rgba(255, 43, 43, 0.16) 100%
-  );
-  mix-blend-mode: screen;
-  z-index: 2;
-  pointer-events: none;
-}
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 12px;
+    }
 
-.cover::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.85) 0%,
-    rgba(0, 0, 0, 0.15) 55%,
-    transparent 100%
-  );
-  z-index: 3;
-  pointer-events: none;
-}
+    /* Pagination Dots & Active Crimson Gradient Pill */
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
 
-.holo-tag {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  z-index: 4;
-  padding: 5px 11px;
-  border-radius: 10px;
-  background: rgba(6, 12, 18, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(45, 184, 218, 0.42);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-}
+    .dot-btn {
+      border: none;
+      padding: 0;
+      height: 11px;
+      width: 11px;
+      border-radius: 999px;
+      background-color: rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+      transition: all 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      outline: none;
+    }
 
-.holo-tag span {
-  color: var(--holo);
-  font-weight: 700;
-}
+    .dot-btn:hover {
+      transform: scale(1.12);
+    }
 
-/* Retry overlay */
-#retryOverlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(14px);
-  color: #fff;
-  font-size: 18px;
-  display: none;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
-  z-index: 100;
-}
+    /* Active Elongated Crimson-Red Neon Pill */
+    .dot-btn.active {
+      width: 36px;
+      background: linear-gradient(90deg, #ff1e2d 0%, #e60023 60%, #ff5c67 100%);
+      box-shadow: 0 0 14px rgba(255, 30, 45, 0.68);
+    }
 
-#retryOverlay button {
-  margin-top: 15px;
-  padding: 10px 22px;
-  border: 1px solid var(--holo-border);
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent), var(--holo));
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
+    /* Glassmorphic Pill Container for Play & Share Buttons */
+    .nav-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(26, 26, 30, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
 
-/* Longpress popup */
-.longpress-popup {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) scale(0.9);
-  min-width: 280px;
-  max-width: 90%;
-  background: var(--glass-dark);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--holo-border);
-  padding: 16px 18px;
-  border-radius: 18px;
-  z-index: 10010;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
-  display: none;
-  flex-direction: column;
-  gap: 8px;
-  color: var(--text);
-  transition: transform .15s ease, opacity .15s ease;
-  opacity: 0;
-}
+    /* Circular Action Buttons (Share + Play/Pause) */
+    .circle-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background 0.25s ease;
+      outline: none;
+      position: relative;
+    }
 
-.longpress-popup.show {
-  display: flex;
-  transform: translate(-50%, -50%) scale(1);
-  opacity: 1;
-}
+    .circle-btn:active {
+      transform: scale(0.92);
+    }
 
-.longpress-popup h4 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--holo);
-}
+    /* Share Button (Dark Charcoal Glass + Thin White Border) */
+    .btn-share {
+      background: rgba(18, 18, 21, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
 
-.longpress-popup p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-}
+    .btn-share:hover {
+      background: rgba(36, 36, 42, 0.88);
+      border-color: rgba(255, 255, 255, 0.42);
+    }
 
-.longpress-popup input {
-  margin-top: 8px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--holo-border);
-  background: rgba(45, 184, 218, 0.08);
-  color: var(--text);
-  font-size: 14px;
-  outline: none;
-}
+    /* Play/Pause Button (Vibrant Crimson-Red Neon Gradient) */
+    .btn-play {
+      border: none;
+      background: linear-gradient(135deg, #ff1e2d 0%, #d90429 60%, #ff4d5a 100%);
+      color: #ffffff;
+      box-shadow:
+        0 4px 20px rgba(255, 30, 45, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    }
 
-.lp-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-  justify-content: flex-end;
-}
+    .btn-play:hover {
+      transform: translateY(-1px) scale(1.03);
+      box-shadow:
+        0 6px 26px rgba(255, 30, 45, 0.78),
+        0 0 18px rgba(255, 30, 45, 0.45);
+    }
 
-.lp-actions button {
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: none;
-  cursor: pointer;
-  font-weight: 600;
-}
+    .btn-play.playing::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 30, 45, 0.88);
+      animation: playRipple 1.6s ease-out infinite;
+      pointer-events: none;
+    }
 
-.lp-cancel {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ccc;
-}
+    @keyframes playRipple {
+      0% { transform: scale(1); opacity: 0.9; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
 
-.lp-submit {
-  background: linear-gradient(135deg, var(--accent), var(--holo));
-  color: #fff;
-}
+    /* Subtle Pulse Animation on Headphone Ring SVG */
+    @keyframes neonPulse {
+      0%, 100% {
+        opacity: 0.82;
+        filter: drop-shadow(0 0 8px rgba(255, 30, 45, 0.85));
+      }
+      50% {
+        opacity: 1;
+        filter: drop-shadow(0 0 18px rgba(255, 45, 60, 1));
+      }
+    }
 
-@keyframes shake {
-  0% { transform: translate(-50%, -50%) translateX(0); }
-  25% { transform: translate(-50%, -50%) translateX(-6px); }
-  50% { transform: translate(-50%, -50%) translateX(6px); }
-  75% { transform: translate(-50%, -50%) translateX(-4px); }
-  100% { transform: translate(-50%, -50%) translateX(0); }
-}
+    .neon-glow-pulse {
+      animation: neonPulse 3s ease-in-out infinite;
+    }
 
-.longpress-popup.wrong {
-  animation: shake .35s;
-}
+    /* Toast Notification */
+    .toast-banner {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 30;
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: rgba(20, 20, 24, 0.92);
+      border: 1px solid rgba(255, 30, 45, 0.48);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      opacity: 0;
+      pointer-events: none;
+    }
 
-/* Install popup */
-.install-popup {
-  position: fixed;
-  bottom: -220px;
-  left: 12px;
-  right: 12px;
-  background: var(--glass-dark);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--holo-border);
-  border-radius: 22px 22px 0 0;
-  color: #fff;
-  box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.75);
-  padding: 18px 20px 24px;
-  transition: bottom 0.4s ease;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
+    .toast-banner.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
 
-.install-popup.show {
-  bottom: 0;
-}
+    /* Retry Overlay */
+    #retryOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.92);
+      backdrop-filter: blur(14px);
+      color: #fff;
+      font-size: 1.05rem;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 100;
+    }
 
-.install-popup h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 6px;
-  color: var(--holo);
-}
+    #retryOverlay button {
+      padding: 10px 22px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff1e2d 0%, #d90429 100%);
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-.install-popup p {
-  font-size: 14px;
-  color: var(--muted);
-  margin-bottom: 14px;
-}
+    /* Longpress Dashboard Popup */
+    .longpress-popup {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      width: min(320px, 88vw);
+      background: rgba(18, 18, 22, 0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 18px 20px;
+      border-radius: 22px;
+      z-index: 10010;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      color: #ffffff;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+      opacity: 0;
+    }
 
-.install-btn {
-  background: linear-gradient(135deg, var(--accent), var(--holo));
-  color: #fff;
-  border: none;
-  outline: none;
-  border-radius: 30px;
-  padding: 10px 24px;
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-}
+    .longpress-popup.show {
+      display: flex;
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+    }
 
-.close-install {
-  position: absolute;
-  top: 10px;
-  right: 18px;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 22px;
-}
-</style>
+    .longpress-popup h4 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ff3b47;
+    }
+
+    .longpress-popup p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: rgba(212, 212, 216, 0.78);
+    }
+
+    .longpress-popup input {
+      margin-top: 6px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .lp-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      justify-content: flex-end;
+    }
+
+    .lp-actions button {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.82rem;
+    }
+
+    .lp-cancel {
+      background: rgba(255, 255, 255, 0.1);
+      color: #d4d4d8;
+    }
+
+    .lp-submit {
+      background: linear-gradient(135deg, #ff1e2d 0%, #d90429 100%);
+      color: #fff;
+    }
+
+    @keyframes shake {
+      0% { transform: translate(-50%, -50%) translateX(0); }
+      25% { transform: translate(-50%, -50%) translateX(-6px); }
+      50% { transform: translate(-50%, -50%) translateX(6px); }
+      75% { transform: translate(-50%, -50%) translateX(-4px); }
+      100% { transform: translate(-50%, -50%) translateX(0); }
+    }
+
+    .longpress-popup.wrong {
+      animation: shake 0.35s;
+    }
+
+    /* Install Popup */
+    .install-popup {
+      position: fixed;
+      bottom: -220px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(390px, calc(100vw - 24px));
+      background: rgba(18, 18, 22, 0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px;
+      color: #fff;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.82);
+      padding: 18px 20px;
+      transition: bottom 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .install-popup.show {
+      bottom: 16px;
+    }
+
+    .install-popup h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 4px 0;
+      color: #ff3b47;
+    }
+
+    .install-popup p {
+      font-size: 0.82rem;
+      color: rgba(212, 212, 216, 0.78);
+      margin: 0 0 12px 0;
+    }
+
+    .install-btn {
+      background: linear-gradient(135deg, #ff1e2d 0%, #d90429 100%);
+      color: #fff;
+      border: none;
+      outline: none;
+      border-radius: 999px;
+      padding: 9px 22px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .close-install {
+      position: absolute;
+      top: 10px;
+      right: 16px;
+      color: rgba(212, 212, 216, 0.7);
+      cursor: pointer;
+      font-size: 20px;
+      line-height: 1;
+    }
+  </style>
 </head>
-
 <body>
+  <!-- Ambient Background Glow for Desktop Viewports -->
+  <div class="ambient-backdrop" aria-hidden="true"></div>
 
-<!-- INSTALL POPUP -->
-<div class="install-popup" id="installPopup">
-  <div class="close-install" onclick="hideInstallPopup()">×</div>
-  <h3>📻 Install BiharFM App</h3>
-  <p>Listen live anytime with one tap!</p>
-  <button class="install-btn" id="installBtn">Install Now</button>
-</div>
-
-<div class="top">
-  <header>
-    <div class="logo"><span>Bihar</span><span>FM</span></div>
-    <div class="header-meta">
-      <div class="time" id="timeCounter">00:00</div>
-      <div class="liveStatus"><div class="liveDot"></div><span id="connText">Connecting</span></div>
+  <!-- Main Mobile Onboarding & Live Radio Container -->
+  <main class="app-shell" id="appShell" aria-label="BiharFM Live Radio">
+    <!-- Subtle Status Toast -->
+    <div class="toast-banner" id="toastBanner" role="status">
+      Share link ready!
     </div>
-  </header>
 
-  <div class="song-info">
-    <h2 id="songTitle">Bihar FM</h2>
-    <p id="artistName">By Vivekfy</p>
-  </div>
+    <!-- Fullscreen Hero Artwork Layer -->
+    <div class="hero-artwork" id="heroArtwork">
+      <!-- Sleek Monochrome Left-Facing Side-Profile Vector Illustration with Glowing Crimson Headphone Ring -->
+      <svg
+        id="silhouetteSvgArt"
+        viewBox="0 0 412 860"
+        preserveAspectRatio="xMidYMid slice"
+        style="display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <radialGradient id="graySpotlight" cx="50%" cy="34%" r="58%">
+            <stop offset="0%" stop-color="#8b8b90" />
+            <stop offset="42%" stop-color="#58585d" />
+            <stop offset="78%" stop-color="#2b2b2f" />
+            <stop offset="100%" stop-color="#141416" />
+          </radialGradient>
+          <radialGradient id="headphoneRedHalo" cx="52%" cy="30%" r="24%">
+            <stop offset="0%" stop-color="#ff1e2d" stop-opacity="0.72" />
+            <stop offset="48%" stop-color="#d90429" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#ff1e2d" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="faceShade" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#76767c" />
+            <stop offset="55%" stop-color="#4e4e53" />
+            <stop offset="100%" stop-color="#1a1a1d" />
+          </linearGradient>
+          <filter id="crimsonNeonBlur" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
 
-  <div class="controls">
-    <div class="btn" id="shareBtn"><svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7a2.48 2.48 0 000-1.39l7.02-4.11A2.5 2.5 0 1014.5 5a2.5 2.5 0 00.04.42L7.52 9.53a2.5 2.5 0 100 4.94l7.02 4.11a2.5 2.5 0 102.46-2.5z"/></svg></div>
-    <div class="btn play" id="playPauseBtn">
-      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-      <svg id="pauseIcon" viewBox="0 0 24 24" style="display:none;"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        <!-- Moody Grayscale Radial Spotlight Backdrop -->
+        <rect width="412" height="860" fill="url(#graySpotlight)" />
+        <rect width="412" height="860" fill="url(#headphoneRedHalo)" />
+
+        <!-- Left-Facing Woman Side Profile (Face, Lips, Chin, Neck) -->
+        <path
+          d="M 134 198 C 122 216, 120 232, 127 248 C 122 264, 108 282, 107 294 C 106 303, 114 306, 121 308 C 117 314, 114 319, 118 324 C 116 329, 119 334, 125 337 C 126 352, 130 370, 144 377 C 158 383, 174 376, 190 368 L 194 422 L 154 448 L 236 448 L 222 330 L 210 185 Z"
+          fill="url(#faceShade)"
+        />
+        <!-- Subtle Closed Eyelash, Eyebrow & Red Under-Eye Glow -->
+        <path d="M 122 246 Q 134 242 146 247" fill="none" stroke="#141416" stroke-width="5.5" stroke-linecap="round" />
+        <path d="M 124 263 Q 134 268 143 263" fill="none" stroke="#111113" stroke-width="3" stroke-linecap="round" />
+        <circle cx="131" cy="272" r="3" fill="#ff1e2d" filter="url(#crimsonNeonBlur)" opacity="0.85" />
+        <path d="M 118 323 Q 127 325 135 322" fill="none" stroke="#222226" stroke-width="2.2" stroke-linecap="round" />
+
+        <!-- Dark Coat / Torso Silhouette -->
+        <path
+          d="M 164 428 C 134 468, 112 528, 92 612 C 78 672, 68 745, 62 860 L 342 860 C 336 740, 344 635, 326 545 C 312 478, 286 435, 254 405 Z"
+          fill="#121215"
+        />
+
+        <!-- Flowing Jet-Black Hair Mass & Wispy Strands -->
+        <path
+          d="M 118 172 C 136 122, 186 96, 238 106 C 284 115, 308 164, 316 218 C 324 272, 314 316, 336 358 C 354 392, 344 432, 358 474 C 372 516, 358 564, 374 612 C 384 645, 368 688, 384 732 C 362 702, 352 664, 354 624 C 338 584, 336 534, 342 486 C 324 446, 314 396, 312 346 C 288 378, 266 418, 262 468 C 242 426, 224 388, 202 362 C 182 384, 168 416, 174 448 C 154 434, 146 406, 162 378 C 178 352, 186 322, 178 286 C 162 262, 142 232, 122 198 Z"
+          fill="#0d0d0f"
+        />
+
+        <!-- Fine Flowing Hair Linework & Subtle Crimson Rim Highlights -->
+        <g fill="none" stroke-linecap="round">
+          <path d="M 126 164 C 136 206, 156 244, 184 276" stroke="#ff1e2d" stroke-width="1.8" opacity="0.82" />
+          <path d="M 134 156 C 146 198, 166 236, 192 268" stroke="#ff1e2d" stroke-width="1.2" opacity="0.58" />
+          <path d="M 278 338 C 258 352, 242 368, 232 386" stroke="#ff1e2d" stroke-width="1.6" opacity="0.72" />
+          <path d="M 226 426 C 196 452, 168 486, 148 532" stroke="#ff1e2d" stroke-width="1.4" opacity="0.65" />
+          <path d="M 232 442 C 204 472, 178 512, 162 562" stroke="#ff1e2d" stroke-width="1.1" opacity="0.48" />
+          <path d="M 238 106 C 288 112, 316 162, 324 224 C 332 284, 326 334, 348 384 C 368 428, 354 484, 376 538 C 394 584, 376 638, 396 688" stroke="#18181b" stroke-width="1.5" />
+          <path d="M 332 456 C 362 496, 356 552, 382 598 C 402 634, 386 684, 404 724" stroke="#18181b" stroke-width="1.4" />
+          <path d="M 164 492 C 134 554, 112 634, 96 742" stroke="#3f3f46" stroke-width="1.2" opacity="0.6" />
+        </g>
+
+        <!-- Over-Ear Black Headphone Band -->
+        <path
+          d="M 192 94 L 222 90 L 234 186 L 204 190 Z"
+          fill="#111114"
+          stroke="#27272a"
+          stroke-width="1.5"
+        />
+        <rect x="202" y="166" width="32" height="22" rx="4" fill="#16161a" stroke="#2e2e34" stroke-width="1.2" />
+
+        <!-- Headphone Earcup & Glowing Crimson Neon Ring -->
+        <g class="neon-glow-pulse" filter="url(#crimsonNeonBlur)">
+          <ellipse cx="222" cy="252" rx="34" ry="48" fill="#101013" stroke="#ff1e2d" stroke-width="2.2" />
+          <ellipse cx="222" cy="252" rx="26" ry="38" fill="#0c0c0e" stroke="#ff1e2d" stroke-width="3.6" />
+          <ellipse cx="222" cy="252" rx="18" ry="27" fill="#141417" />
+        </g>
+
+        <!-- Glowing Red Headphone Cord -->
+        <path
+          d="M 222 300 L 222 314 C 224 342, 232 372, 224 402 C 216 432, 188 456, 168 486"
+          fill="none"
+          stroke="#ff1e2d"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          filter="url(#crimsonNeonBlur)"
+        />
+      </svg>
+
+      <!-- Uploaded Headphone Portrait Image (1000299222.jpg) -->
+      <img
+        id="coverImg"
+        class="hero-image"
+        src="1000299222.jpg"
+        alt="BiharFM Crimson Headphone Portrait"
+        onerror="this.style.opacity='0';"
+      />
     </div>
-    <div class="btn" id="chatBtn"><svg viewBox="0 0 24 24"><path d="M20.52 3.48A11.85 11.85 0 0012 0C5.37 0 0 5.37 0 12a11.8 11.8 0 001.68 6.05L0 24l6.14-1.6A11.88 11.88 0 0012 24c6.63 0 12-5.37 12-12 0-3.2-1.25-6.22-3.48-8.52z"/></svg></div>
+
+    <!-- Atmospheric Lighting & Bottom Vignette Fade -->
+    <div class="cyberpunk-lighting" aria-hidden="true"></div>
+    <div class="bottom-fade" aria-hidden="true"></div>
+
+    <!-- Top Subtle Glassmorphic Status & Credits Header -->
+    <header class="top-header-layer">
+      <div class="status-strip">
+        <div class="brand-group">
+          <div class="brand-title">Bihar<span>FM</span></div>
+        </div>
+        <div class="meta-badges" id="headerMetaBadges">
+          <div class="timer-pill" id="timeCounter">00:00</div>
+          <div class="live-pill">
+            <span class="live-dot"></span>
+            <span id="connText">Connecting</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="credits-strip">
+        <div class="dev-animated-name">Developer: Vivek Masona</div>
+        <div class="powered-by">Powered by <strong>Vidofy</strong></div>
+      </div>
+    </header>
+
+    <!-- Bottom Foreground Content & Play/Share Controls -->
+    <section class="content-layer">
+      <div class="text-block" id="textBlock">
+        <div class="now-playing-kicker" id="slideKicker">BiharFM • Live Broadcast</div>
+        <h1 class="headline" id="songTitle">Bihar FM</h1>
+        <p class="subtitle" id="slideSubtitle">
+          24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.
+        </p>
+      </div>
+
+      <nav class="bottom-nav" aria-label="Slide pagination and audio controls">
+        <!-- Left Side: 3-Dot Pagination Indicator -->
+        <div class="pagination" id="paginationDots" role="tablist" aria-label="About BiharFM slides">
+          <button
+            type="button"
+            class="dot-btn"
+            data-slide="0"
+            aria-label="Slide 1: Live Vibe"
+            aria-selected="false"
+          ></button>
+          <button
+            type="button"
+            class="dot-btn active"
+            data-slide="1"
+            aria-label="Slide 2: 24/7 BiharFM Stream"
+            aria-selected="true"
+          ></button>
+          <button
+            type="button"
+            class="dot-btn"
+            data-slide="2"
+            aria-label="Slide 3: Instant WebRTC & Share"
+            aria-selected="false"
+          ></button>
+        </div>
+
+        <!-- Right Side: ONLY Play/Pause and Share Buttons -->
+        <div class="nav-pill-group">
+          <button
+            type="button"
+            class="circle-btn btn-share"
+            id="shareBtn"
+            aria-label="Share BiharFM"
+          >
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="circle-btn btn-play"
+            id="playPauseBtn"
+            aria-label="Play or Pause BiharFM"
+          >
+            <svg
+              id="playIcon"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <path d="M8 5v14l11-7z"></path>
+            </svg>
+            <svg
+              id="pauseIcon"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              style="display: none;"
+            >
+              <path d="M6 5h4v14H6zM14 5h4v14h-4z"></path>
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </section>
+  </main>
+
+  <!-- Install Popup -->
+  <div class="install-popup" id="installPopup">
+    <div class="close-install" onclick="hideInstallPopup()">×</div>
+    <h3>Install BiharFM App</h3>
+    <p>Listen live anytime with one tap • Powered by Vidofy</p>
+    <button class="install-btn" id="installBtn">Install Now</button>
   </div>
-</div>
 
-<div class="bottom">
-  <div class="cover">
-    <img id="coverImg" src="https://i.ibb.co/Xrv9T57F/happy-woman-listening-music-with-headphones-932695-5594.jpg" alt="Cover">
-    <div class="holo-tag">DEV: <span>VIVEK MASONA</span></div>
+  <!-- Retry Overlay -->
+  <div id="retryOverlay">
+    <div>Connection lost</div>
+    <button id="retryBtn">Tap to Retry</button>
   </div>
-</div>
 
-<!-- Retry Overlay -->
-<div id="retryOverlay">
-  <div>Connection lost</div>
-  <button id="retryBtn">Tap to Retry</button>
-</div>
-
-<!-- Longpress popup -->
-<div class="longpress-popup" id="lpPopup">
-  <h4>Dashboard</h4>
-  <p>Enter Correct Password</p>
-  <input id="lpInput" type="password" placeholder="Password" />
-  <div class="lp-actions">
-    <button class="lp-cancel" id="lpCancel">Cancel</button>
-    <button class="lp-submit" id="lpSubmit">Open</button>
+  <!-- Longpress Dashboard Popup -->
+  <div class="longpress-popup" id="lpPopup">
+    <h4>Dashboard</h4>
+    <p>Enter Correct Password</p>
+    <input id="lpInput" type="password" placeholder="Password" />
+    <div class="lp-actions">
+      <button class="lp-cancel" id="lpCancel">Cancel</button>
+      <button class="lp-submit" id="lpSubmit">Open</button>
+    </div>
   </div>
-</div>
 
-<audio id="player" autoplay playsinline></audio>
+  <audio id="player" autoplay playsinline></audio>
 
-<script>
-const WS_URL = "wss://fmconnector.onrender.com";
-
-const player = document.getElementById("player");
-const connText = document.getElementById("connText");
-const playBtn = document.getElementById("playPauseBtn");
-const playIcon = document.getElementById("playIcon");
-const pauseIcon = document.getElementById("pauseIcon");
-const songTitle = document.getElementById("songTitle");
-const artistName = document.getElementById("artistName");
-const coverImg = document.getElementById("coverImg");
-const timeCounter = document.getElementById("timeCounter");
-const retryOverlay = document.getElementById("retryOverlay");
-const retryBtn = document.getElementById("retryBtn");
-
-/* ================= LONG PRESS DASHBOARD ================= */
-let lpTimer = null;
-const lpPopup = document.getElementById("lpPopup");
-const lpInput = document.getElementById("lpInput");
-const lpCancel = document.getElementById("lpCancel");
-const lpSubmit = document.getElementById("lpSubmit");
-
-function openPopup() {
-  lpPopup.classList.add("show");
-  lpInput.focus();
-}
-function closePopup() {
-  lpPopup.classList.remove("show");
-}
-window.hideInstallPopup = function() {
-  document.getElementById("installPopup").classList.remove("show");
-};
-
-document.body.addEventListener("touchstart", () => {
-  lpTimer = setTimeout(openPopup, 1500);
-});
-document.body.addEventListener("touchend", () => clearTimeout(lpTimer));
-
-lpCancel.onclick = closePopup;
-lpSubmit.onclick = () => {
-  if (lpInput.value === "vk007") {
-    window.location.href = "/cast";
-  } else {
-    lpPopup.classList.add("wrong");
-    setTimeout(() => lpPopup.classList.remove("wrong"), 400);
-  }
-};
-
-/* ================= TIME COUNTER ================= */
-setInterval(() => {
-  if (player && !isNaN(player.currentTime)) {
-    const t = Math.floor(player.currentTime);
-    const m = String(Math.floor(t / 60)).padStart(2, "0");
-    const s = String(t % 60).padStart(2, "0");
-    timeCounter.textContent = `${m}:${s}`;
-  }
-}, 1000);
-
-/* ================= ROOM BADGE ================= */
-let roomBadge = document.getElementById("roomBadge");
-if (!roomBadge) {
-  roomBadge = document.createElement("span");
-  roomBadge.id = "roomBadge";
-  roomBadge.style.padding = "3px 8px";
-  roomBadge.style.borderRadius = "999px";
-  roomBadge.style.background = "rgba(45,184,218,0.14)";
-  roomBadge.style.border = "1px solid rgba(45,184,218,0.35)";
-  roomBadge.style.color = "#9be7fa";
-  roomBadge.style.fontSize = "11px";
-  roomBadge.style.fontWeight = "600";
-  roomBadge.style.whiteSpace = "nowrap";
-  roomBadge.style.flexShrink = "0";
-  roomBadge.style.display = "none";
-  roomBadge.style.alignItems = "center";
-  roomBadge.style.gap = "4px";
-  if (connText && connText.parentElement) {
-    connText.insertAdjacentElement("afterend", roomBadge);
-  }
-}
-
-/* ================= WS + WEBRTC ================= */
-let ws = null;
-let pc = null;
-let retryCount = 0;
-let reconnectTimer = null;
-let assignedRoom = null;
-let listenerId = sessionStorage.getItem("bihar_fm_listener_id") || ("lst_" + Math.random().toString(36).slice(2, 10));
-sessionStorage.setItem("bihar_fm_listener_id", listenerId);
-
-function announceListener(isResync = false) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({
-    type: "register",
-    role: "listener",
-    id: listenerId,
-    roomId: assignedRoom,
-    resync: !!isResync
-  }));
-  ws.send(JSON.stringify({
-    type: "listener-joined",
-    id: listenerId,
-    roomId: assignedRoom,
-    resync: !!isResync
-  }));
-}
-
-function connectWS() {
-  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-
-  ws = new WebSocket(WS_URL);
-  connText.textContent = "Connecting";
-  roomBadge.style.display = "none";
-
-  ws.onopen = () => {
-    retryOverlay.style.display = "none";
-    connText.textContent = "Waiting";
-    retryCount = 0;
-    announceListener(false);
-  };
-
-  ws.onmessage = async (e) => {
-    let msg;
-    try { msg = JSON.parse(e.data); } catch { return; }
-
-    if (
-      msg.type === "sync-listeners" ||
-      msg.type === "request-listeners" ||
-      msg.type === "broadcaster-ready" ||
-      msg.type === "resync-stream"
-    ) {
-      if (pc && (pc.connectionState === "failed" || pc.connectionState === "closed")) {
-        try { pc.close(); } catch {}
-        pc = null;
-      }
-      connText.textContent = "Syncing";
-      announceListener(true);
-      return;
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js')
+        .then(() => console.log('✅ Service Worker Registered'))
+        .catch(console.error);
     }
 
-    if (msg.type === "room-assigned") {
-      assignedRoom = msg.roomId;
-      if (msg.id || msg.listenerId) {
-        listenerId = msg.id || msg.listenerId;
-        sessionStorage.setItem("bihar_fm_listener_id", listenerId);
-      }
+    const WS_URL = "wss://fmconnector.onrender.com";
 
-      roomBadge.innerHTML = `<span>${assignedRoom}</span>`;
-      roomBadge.style.display = "inline-flex";
+    const player = document.getElementById("player");
+    const connText = document.getElementById("connText");
+    const playBtn = document.getElementById("playPauseBtn");
+    const playIcon = document.getElementById("playIcon");
+    const pauseIcon = document.getElementById("pauseIcon");
+    const songTitle = document.getElementById("songTitle");
+    const artistName = document.getElementById("artistName");
+    const coverImg = document.getElementById("coverImg");
+    const timeCounter = document.getElementById("timeCounter");
+    const retryOverlay = document.getElementById("retryOverlay");
+    const retryBtn = document.getElementById("retryBtn");
+    const toastBanner = document.getElementById("toastBanner");
+
+    /* ================= SLIDES ABOUT BIHARFM ================= */
+    let liveTrackTitle = "Bihar FM";
+    let liveTrackSubtitle = "24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.";
+
+    const biharFmSlides = [
+      {
+        kicker: "BiharFM • Neon Soundwave",
+        title: "Soul of Bihar,<br />Neon Beats",
+        subtitle: "From classic Maithili & Bhojpuri melodies to late-night electronic vibes—tune in wherever you are.",
+        scale: "scale(1.04)",
+        useLiveMeta: false
+      },
+      {
+        kicker: "BiharFM • 24/7 Live Radio",
+        title: null, // Uses live track title when available
+        subtitle: null, // Uses live artist/subtitle when available
+        scale: "scale(1)",
+        useLiveMeta: true
+      },
+      {
+        kicker: "BiharFM • Vidofy Stream",
+        title: "Low-Latency Live<br />Audio & Share",
+        subtitle: "Real-time WebRTC audio powered by Vidofy. Tap Share to invite friends into the live session.",
+        scale: "scale(1.05)",
+        useLiveMeta: false
+      }
+    ];
+
+    let currentSlide = 1; // Middle pill active by default
+    const textBlock = document.getElementById("textBlock");
+    const slideKicker = document.getElementById("slideKicker");
+    const slideSubtitle = document.getElementById("slideSubtitle");
+    const heroArtwork = document.getElementById("heroArtwork");
+    const dotButtons = document.querySelectorAll(".dot-btn");
+
+    let toastTimeout = null;
+    function showToast(message) {
+      toastBanner.textContent = message;
+      toastBanner.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.classList.remove("show");
+      }, 2400);
     }
 
-    if (msg.type === "offer") {
+    function renderSlideContent() {
+      const data = biharFmSlides[currentSlide];
+      slideKicker.textContent = data.kicker;
+
+      if (data.useLiveMeta) {
+        songTitle.textContent = liveTrackTitle;
+        slideSubtitle.textContent = liveTrackSubtitle;
+      } else {
+        songTitle.innerHTML = data.title;
+        slideSubtitle.textContent = data.subtitle;
+      }
+    }
+
+    function updateSlide(index) {
+      const normalized = ((index % biharFmSlides.length) + biharFmSlides.length) % biharFmSlides.length;
+      currentSlide = normalized;
+
+      dotButtons.forEach((btn, i) => {
+        const isActive = i === currentSlide;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+      });
+
+      heroArtwork.style.transform = biharFmSlides[currentSlide].scale;
+
+      textBlock.classList.add("switching");
+      setTimeout(() => {
+        renderSlideContent();
+        textBlock.classList.remove("switching");
+      }, 170);
+    }
+
+    dotButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        updateSlide(Number(btn.getAttribute("data-slide")));
+      });
+    });
+
+    // Touch swipe on app shell to switch BiharFM slides
+    let touchStartX = 0;
+    const appShell = document.getElementById("appShell");
+
+    appShell.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    appShell.addEventListener("touchend", (e) => {
+      const deltaX = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(deltaX) > 45) {
+        updateSlide(deltaX < 0 ? currentSlide + 1 : currentSlide - 1);
+      }
+    }, { passive: true });
+
+    /* ================= LONG PRESS DASHBOARD ================= */
+    let lpTimer = null;
+    const lpPopup = document.getElementById("lpPopup");
+    const lpInput = document.getElementById("lpInput");
+    const lpCancel = document.getElementById("lpCancel");
+    const lpSubmit = document.getElementById("lpSubmit");
+
+    function openPopup() {
+      lpPopup.classList.add("show");
+      lpInput.focus();
+    }
+    function closePopup() {
+      lpPopup.classList.remove("show");
+    }
+    window.hideInstallPopup = function() {
+      document.getElementById("installPopup").classList.remove("show");
+    };
+
+    document.body.addEventListener("touchstart", () => {
+      lpTimer = setTimeout(openPopup, 1500);
+    }, { passive: true });
+    document.body.addEventListener("touchend", () => clearTimeout(lpTimer), { passive: true });
+
+    lpCancel.onclick = closePopup;
+    lpSubmit.onclick = () => {
+      if (lpInput.value === "vk007") {
+        window.location.href = "/cast";
+      } else {
+        lpPopup.classList.add("wrong");
+        setTimeout(() => lpPopup.classList.remove("wrong"), 400);
+      }
+    };
+
+    /* ================= TIME COUNTER ================= */
+    setInterval(() => {
+      if (player && !isNaN(player.currentTime)) {
+        const t = Math.floor(player.currentTime);
+        const m = String(Math.floor(t / 60)).padStart(2, "0");
+        const s = String(t % 60).padStart(2, "0");
+        timeCounter.textContent = `${m}:${s}`;
+      }
+    }, 1000);
+
+    /* ================= ROOM BADGE ================= */
+    let roomBadge = document.getElementById("roomBadge");
+    if (!roomBadge) {
+      roomBadge = document.createElement("span");
+      roomBadge.id = "roomBadge";
+      roomBadge.style.padding = "3px 8px";
+      roomBadge.style.borderRadius = "999px";
+      roomBadge.style.background = "rgba(92,225,230,0.14)";
+      roomBadge.style.border = "1px solid rgba(92,225,230,0.38)";
+      roomBadge.style.color = "#9be7fa";
+      roomBadge.style.fontSize = "11px";
+      roomBadge.style.fontWeight = "600";
+      roomBadge.style.whiteSpace = "nowrap";
+      roomBadge.style.flexShrink = "0";
+      roomBadge.style.display = "none";
+      roomBadge.style.alignItems = "center";
+      roomBadge.style.gap = "4px";
+      if (connText && connText.parentElement) {
+        connText.insertAdjacentElement("afterend", roomBadge);
+      }
+    }
+
+    /* ================= WS + WEBRTC ================= */
+    let ws = null;
+    let pc = null;
+    let retryCount = 0;
+    let reconnectTimer = null;
+    let assignedRoom = null;
+    let listenerId = sessionStorage.getItem("bihar_fm_listener_id") || ("lst_" + Math.random().toString(36).slice(2, 10));
+    sessionStorage.setItem("bihar_fm_listener_id", listenerId);
+
+    function announceListener(isResync = false) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({
+        type: "register",
+        role: "listener",
+        id: listenerId,
+        roomId: assignedRoom,
+        resync: !!isResync
+      }));
+      ws.send(JSON.stringify({
+        type: "listener-joined",
+        id: listenerId,
+        roomId: assignedRoom,
+        resync: !!isResync
+      }));
+    }
+
+    function connectWS() {
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+      ws = new WebSocket(WS_URL);
       connText.textContent = "Connecting";
+      roomBadge.style.display = "none";
+
+      ws.onopen = () => {
+        retryOverlay.style.display = "none";
+        connText.textContent = "Waiting";
+        retryCount = 0;
+        announceListener(false);
+      };
+
+      ws.onmessage = async (e) => {
+        let msg;
+        try { msg = JSON.parse(e.data); } catch { return; }
+
+        if (
+          msg.type === "sync-listeners" ||
+          msg.type === "request-listeners" ||
+          msg.type === "broadcaster-ready" ||
+          msg.type === "resync-stream"
+        ) {
+          if (pc && (pc.connectionState === "failed" || pc.connectionState === "closed")) {
+            try { pc.close(); } catch {}
+            pc = null;
+          }
+          connText.textContent = "Syncing";
+          announceListener(true);
+          return;
+        }
+
+        if (msg.type === "room-assigned") {
+          assignedRoom = msg.roomId;
+          if (msg.id || msg.listenerId) {
+            listenerId = msg.id || msg.listenerId;
+            sessionStorage.setItem("bihar_fm_listener_id", listenerId);
+          }
+
+          roomBadge.innerHTML = `<span>${assignedRoom}</span>`;
+          roomBadge.style.display = "inline-flex";
+        }
+
+        if (msg.type === "offer") {
+          connText.textContent = "Connecting";
+          if (pc) {
+            try { pc.close(); } catch {}
+          }
+
+          pc = new RTCPeerConnection({
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+          });
+
+          pc.ontrack = (ev) => {
+            if (ev.streams && ev.streams[0]) {
+              player.srcObject = ev.streams[0];
+              player.play().catch(() => {});
+              connText.textContent = "Live";
+            }
+          };
+
+          pc.onconnectionstatechange = () => {
+            if (!pc) return;
+            if (pc.connectionState === "connected") {
+              connText.textContent = "Live";
+            } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
+              connText.textContent = "Syncing";
+              announceListener(true);
+            }
+          };
+
+          pc.onicecandidate = (ev) => {
+            if (ev.candidate && ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({
+                type: "candidate",
+                target: msg.from,
+                from: listenerId,
+                payload: ev.candidate
+              }));
+            }
+          };
+
+          await pc.setRemoteDescription(msg.payload);
+          const ans = await pc.createAnswer();
+          await pc.setLocalDescription(ans);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              type: "answer",
+              target: msg.from,
+              from: listenerId,
+              payload: ans
+            }));
+          }
+        }
+
+        if (msg.type === "candidate" && pc && msg.payload) {
+          try { await pc.addIceCandidate(msg.payload); } catch {}
+        }
+
+        if (msg.type === "metadata") {
+          const meta = msg.payload || msg;
+          if (meta.title) liveTrackTitle = meta.title;
+          if (meta.artist) liveTrackSubtitle = meta.artist;
+          if (meta.cover) coverImg.src = meta.cover;
+          renderSlideContent();
+        }
+      };
+
+      ws.onclose = handleDisconnect;
+      ws.onerror = handleDisconnect;
+    }
+
+    function handleDisconnect() {
+      connText.textContent = "Reconnecting";
       if (pc) {
         try { pc.close(); } catch {}
       }
+      pc = null;
+      retryCount++;
 
-      pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
-      });
-
-      pc.ontrack = (ev) => {
-        if (ev.streams && ev.streams[0]) {
-          player.srcObject = ev.streams[0];
-          player.play().catch(() => {});
-          connText.textContent = "Live";
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (!pc) return;
-        if (pc.connectionState === "connected") {
-          connText.textContent = "Live";
-        } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
-          connText.textContent = "Syncing";
-          announceListener(true);
-        }
-      };
-
-      pc.onicecandidate = (ev) => {
-        if (ev.candidate && ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({
-            type: "candidate",
-            target: msg.from,
-            from: listenerId,
-            payload: ev.candidate
-          }));
-        }
-      };
-
-      await pc.setRemoteDescription(msg.payload);
-      const ans = await pc.createAnswer();
-      await pc.setLocalDescription(ans);
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          type: "answer",
-          target: msg.from,
-          from: listenerId,
-          payload: ans
-        }));
+      if (retryCount <= 5) {
+        reconnectTimer = setTimeout(connectWS, 3000);
+      } else {
+        retryOverlay.style.display = "flex";
       }
     }
 
-    if (msg.type === "candidate" && pc && msg.payload) {
-      try { await pc.addIceCandidate(msg.payload); } catch {}
-    }
+    retryBtn.onclick = () => {
+      retryOverlay.style.display = "none";
+      retryCount = 0;
+      connectWS();
+    };
 
-    if (msg.type === "metadata") {
-      const meta = msg.payload || msg;
-      if (meta.title) songTitle.textContent = meta.title;
-      if (meta.artist) artistName.textContent = meta.artist;
-      if (meta.cover) coverImg.src = meta.cover;
-    }
-  };
+    /* ================= PLAYER CONTROLS ================= */
+    playBtn.onclick = async () => {
+      if (!player.srcObject) {
+        announceListener(true);
+        showToast("Syncing live BiharFM stream...");
+        return;
+      }
+      if (player.paused) await player.play().catch(() => {});
+      else player.pause();
+    };
 
-  ws.onclose = handleDisconnect;
-  ws.onerror = handleDisconnect;
-}
+    player.onplay = () => {
+      playBtn.classList.add("playing");
+      playIcon.style.display = "none";
+      pauseIcon.style.display = "block";
+    };
+    player.onpause = () => {
+      playBtn.classList.remove("playing");
+      playIcon.style.display = "block";
+      pauseIcon.style.display = "none";
+    };
 
-function handleDisconnect() {
-  connText.textContent = "Reconnecting";
-  if (pc) {
-    try { pc.close(); } catch {}
-  }
-  pc = null;
-  retryCount++;
+    /* ================= SHARE BUTTON ================= */
+    document.getElementById("shareBtn").onclick = () => {
+      if (navigator.share) {
+        navigator.share({
+          title: "BiharFM Live",
+          text: "Listen BiharFM Live • Powered by Vidofy",
+          url: location.href
+        }).catch(() => {});
+      } else {
+        const tempInput = document.createElement("input");
+        tempInput.value = location.href;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+        showToast("BiharFM link copied to clipboard!");
+      }
+    };
 
-  if (retryCount <= 5) {
-    reconnectTimer = setTimeout(connectWS, 3000);
-  } else {
-    retryOverlay.style.display = "flex";
-  }
-}
+    /* ================= PWA INSTALL ================= */
+    let deferredPrompt;
+    const installPopup = document.getElementById("installPopup");
+    const installBtn = document.getElementById("installBtn");
 
-retryBtn.onclick = () => {
-  retryOverlay.style.display = "none";
-  retryCount = 0;
-  connectWS();
-};
+    window.addEventListener("beforeinstallprompt", (e) => {
+      if (localStorage.getItem("biharFMInstalled")) return;
+      e.preventDefault();
+      deferredPrompt = e;
+      setTimeout(() => installPopup.classList.add("show"), 2000);
+    });
 
-/* ================= PLAYER CONTROLS ================= */
-playBtn.onclick = async () => {
-  if (!player.srcObject) {
-    announceListener(true);
-    return;
-  }
-  if (player.paused) await player.play().catch(() => {});
-  else player.pause();
-};
+    installBtn.onclick = async () => {
+      installPopup.classList.remove("show");
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const res = await deferredPrompt.userChoice;
+        if (res.outcome === "accepted") {
+          localStorage.setItem("biharFMInstalled", "true");
+        }
+        deferredPrompt = null;
+      }
+    };
 
-player.onplay = () => {
-  playBtn.classList.add("playing");
-  playIcon.style.display = "none";
-  pauseIcon.style.display = "block";
-};
-player.onpause = () => {
-  playBtn.classList.remove("playing");
-  playIcon.style.display = "block";
-  pauseIcon.style.display = "none";
-};
-
-/* ================= SHARE / CHAT ================= */
-document.getElementById("shareBtn").onclick = () => {
-  if (navigator.share) {
-    navigator.share({
-      title: "BiharFM Live",
-      text: "Listen BiharFM Live",
-      url: location.href
-    }).catch(() => {});
-  }
-};
-document.getElementById("chatBtn").onclick = () => {
-  window.open(
-    "https://wa.me/?text=🎧 Listen BiharFM Live ➜ " + encodeURIComponent(location.href),
-    "_blank"
-  );
-};
-
-/* ================= PWA INSTALL ================= */
-let deferredPrompt;
-const installPopup = document.getElementById("installPopup");
-const installBtn = document.getElementById("installBtn");
-
-window.addEventListener("beforeinstallprompt", (e) => {
-  if (localStorage.getItem("biharFMInstalled")) return;
-  e.preventDefault();
-  deferredPrompt = e;
-  setTimeout(() => installPopup.classList.add("show"), 2000);
-});
-
-installBtn.onclick = async () => {
-  installPopup.classList.remove("show");
-  if (deferredPrompt) {
-    deferredPrompt.prompt();
-    const res = await deferredPrompt.userChoice;
-    if (res.outcome === "accepted") {
-      localStorage.setItem("biharFMInstalled", "true");
-    }
-    deferredPrompt = null;
-  }
-};
-
-/* ================= INIT ================= */
-connectWS();
-</script>
+    /* ================= INIT ================= */
+    renderSlideContent();
+    connectWS();
+  </script>
 </body>
 </html>
+```
