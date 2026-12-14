@@ -33,7 +33,7 @@
       user-select: none;
     }
 
-    /* Full-Screen App Shell (Using 100% / 100vh instead of 100dvh to stop Smart TV browser resize flicker) */
+    /* Full-Screen App Shell */
     .app-shell {
       position: fixed;
       inset: 0;
@@ -54,6 +54,7 @@
       width: 100%;
       height: 100%;
       z-index: 1;
+      background: #0e0e11;
     }
 
     .hero-image {
@@ -61,6 +62,7 @@
       z-index: 2;
       width: 100%;
       height: 100%;
+      display: block;
       object-fit: cover;
       object-position: center 20%;
       filter: contrast(1.06) saturate(1.12) brightness(0.95);
@@ -96,7 +98,7 @@
       pointer-events: none;
     }
 
-    /* Top Solid/Translucent Status & Credits Header (Zero backdrop-filter flicker on 1GB Smart TVs) */
+    /* Top Solid/Translucent Status & Credits Header */
     .top-header-layer {
       position: relative;
       z-index: 10;
@@ -179,7 +181,7 @@
       box-shadow: 0 0 10px #ff1e2d;
     }
 
-    /* Static Crisp Developer & Powered By Strip (Zero GPU Repaint Loop) */
+    /* Static Crisp Developer & Powered By Strip */
     .credits-strip {
       display: flex;
       align-items: center;
@@ -230,7 +232,7 @@
       margin-bottom: 6px;
     }
 
-    /* Steady Rock-Solid Typography (No background-clip:text or drop-shadow flicker on Smart TVs) */
+    /* Steady Rock-Solid Typography */
     .text-block {
       opacity: 1;
     }
@@ -243,6 +245,8 @@
       letter-spacing: -0.02em;
       color: #ff4b63;
       margin: 0 0 10px 0;
+      overflow-wrap: break-word;
+      word-break: break-word;
     }
 
     .subtitle {
@@ -253,6 +257,7 @@
       color: #ffffff;
       margin: 0;
       max-width: 360px;
+      overflow-wrap: break-word;
     }
 
     /* Bottom Navigation Bar */
@@ -914,13 +919,12 @@
         />
       </svg>
 
-      <!-- Uploaded Headphone Portrait Image (1000299222.jpg) -->
+      <!-- Default & Stream Track Artwork Image -->
       <img
         id="coverImg"
         class="hero-image"
         src="1000299222.jpg"
-        alt="BiharFM Crimson Headphone Portrait"
-        onerror="this.style.opacity='0';"
+        alt="BiharFM Live Artwork"
       />
     </div>
 
@@ -1075,6 +1079,9 @@
     }
 
     const WS_URL = "wss://fmconnector.onrender.com";
+    const DEFAULT_COVER = "1000299222.jpg";
+    const DEFAULT_TITLE = "Bihar FM";
+    const DEFAULT_SUBTITLE = "24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.";
 
     const player = document.getElementById("player");
     const connText = document.getElementById("connText");
@@ -1088,14 +1095,65 @@
     const retryBtn = document.getElementById("retryBtn");
     const toastBanner = document.getElementById("toastBanner");
 
-    /* ================= MANUAL-ONLY SLIDES ABOUT BIHARFM ================= */
-    let liveTrackTitle = "Bihar FM";
-    let liveTrackSubtitle = "24/7 non-stop Bihar music, soulful folk, Bhojpuri-Maithili rhythms, and modern beats streaming live.";
+    /* ================= STREAM ARTWORK & METADATA STATE ================= */
+    let activeStreamCover = DEFAULT_COVER;
+    let activeStreamTitle = DEFAULT_TITLE;
+    let activeStreamSubtitle = DEFAULT_SUBTITLE;
+    let isStreamActive = false;
 
+    function applyCoverImage(url) {
+      const candidate = (typeof url === "string" && url.trim()) ? url.trim() : DEFAULT_COVER;
+      activeStreamCover = candidate;
+
+      const loader = new Image();
+      loader.onload = () => {
+        if (activeStreamCover === candidate) {
+          coverImg.src = candidate;
+          coverImg.style.opacity = "1";
+        }
+      };
+      loader.onerror = () => {
+        if (candidate !== DEFAULT_COVER) {
+          activeStreamCover = DEFAULT_COVER;
+          coverImg.src = DEFAULT_COVER;
+          coverImg.style.opacity = "1";
+        } else {
+          coverImg.style.opacity = "0";
+        }
+      };
+      loader.src = candidate;
+    }
+
+    function syncStreamMetadata(meta) {
+      if (!meta || typeof meta !== "object") return;
+
+      const rawTitle = meta.title || meta.songTitle || meta.track || meta.name || "";
+      const rawArtist = meta.artist || meta.subtitle || meta.singer || meta.album || "";
+      const rawCover = meta.cover || meta.artwork || meta.image || meta.poster || meta.thumb || "";
+
+      if (typeof rawTitle === "string" && rawTitle.trim()) {
+        activeStreamTitle = rawTitle.trim();
+        isStreamActive = true;
+      }
+
+      if (typeof rawArtist === "string" && rawArtist.trim()) {
+        activeStreamSubtitle = rawArtist.trim();
+      } else if (isStreamActive && activeStreamSubtitle === DEFAULT_SUBTITLE) {
+        activeStreamSubtitle = "Live on BiharFM • Powered by Vidofy";
+      }
+
+      if (typeof rawCover === "string" && rawCover.trim()) {
+        applyCoverImage(rawCover.trim());
+      }
+
+      renderSlideContent();
+    }
+
+    /* ================= MANUAL-ONLY SLIDES ABOUT BIHARFM ================= */
     const biharFmSlides = [
       {
         kicker: "BiharFM • Neon Soundwave",
-        title: "Soul of Bihar,<br />Neon Beats",
+        title: "Soul of Bihar, Neon Beats",
         subtitle: "From classic Maithili & Bhojpuri melodies to late-night electronic vibes—tune in wherever you are.",
         useLiveMeta: false
       },
@@ -1107,7 +1165,7 @@
       },
       {
         kicker: "BiharFM • Vidofy Stream",
-        title: "Low-Latency Live<br />Audio Stream",
+        title: "Low-Latency Live Audio Stream",
         subtitle: "Real-time WebRTC audio powered by Vidofy with instant stream sync and zero-lag playback.",
         useLiveMeta: false
       }
@@ -1132,16 +1190,28 @@
 
     function renderSlideContent() {
       const data = biharFmSlides[currentSlide];
-      if (slideKicker.textContent !== data.kicker) {
-        slideKicker.textContent = data.kicker;
+      const nextKicker = (currentSlide === 1 && isStreamActive)
+        ? "BiharFM • Now Playing Live"
+        : data.kicker;
+
+      if (slideKicker.textContent !== nextKicker) {
+        slideKicker.textContent = nextKicker;
       }
 
       if (data.useLiveMeta) {
-        if (songTitle.textContent !== liveTrackTitle) songTitle.textContent = liveTrackTitle;
-        if (slideSubtitle.textContent !== liveTrackSubtitle) slideSubtitle.textContent = liveTrackSubtitle;
+        if (songTitle.textContent !== activeStreamTitle) {
+          songTitle.textContent = activeStreamTitle;
+        }
+        if (slideSubtitle.textContent !== activeStreamSubtitle) {
+          slideSubtitle.textContent = activeStreamSubtitle;
+        }
       } else {
-        if (songTitle.innerHTML !== data.title) songTitle.innerHTML = data.title;
-        if (slideSubtitle.textContent !== data.subtitle) slideSubtitle.textContent = data.subtitle;
+        if (songTitle.textContent !== data.title) {
+          songTitle.textContent = data.title;
+        }
+        if (slideSubtitle.textContent !== data.subtitle) {
+          slideSubtitle.textContent = data.subtitle;
+        }
       }
     }
 
@@ -1336,10 +1406,17 @@
 
           roomBadge.innerHTML = `<span>${assignedRoom}</span>`;
           roomBadge.style.display = "inline-flex";
+          if (msg.metadata || msg.track || msg.nowPlaying) {
+            syncStreamMetadata(msg.metadata || msg.track || msg.nowPlaying);
+          }
+          return;
         }
 
         if (msg.type === "offer") {
           connText.textContent = "Connecting";
+          if (msg.metadata || msg.track || msg.nowPlaying || msg.title || msg.cover) {
+            syncStreamMetadata(msg.metadata || msg.track || msg.nowPlaying || msg);
+          }
           if (pc) {
             try { pc.close(); } catch {}
           }
@@ -1353,6 +1430,8 @@
               player.srcObject = ev.streams[0];
               player.play().catch(() => {});
               connText.textContent = "Live";
+              isStreamActive = true;
+              renderSlideContent();
             }
           };
 
@@ -1360,6 +1439,8 @@
             if (!pc) return;
             if (pc.connectionState === "connected") {
               connText.textContent = "Live";
+              isStreamActive = true;
+              renderSlideContent();
             } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
               connText.textContent = "Syncing";
               announceListener(true);
@@ -1388,18 +1469,16 @@
               payload: ans
             }));
           }
+          return;
         }
 
         if (msg.type === "candidate" && pc && msg.payload) {
           try { await pc.addIceCandidate(msg.payload); } catch {}
+          return;
         }
 
-        if (msg.type === "metadata") {
-          const meta = msg.payload || msg;
-          if (meta.title) liveTrackTitle = meta.title;
-          if (meta.artist) liveTrackSubtitle = meta.artist;
-          if (meta.cover) coverImg.src = meta.cover;
-          renderSlideContent();
+        if (msg.type === "metadata" || msg.type === "now-playing" || msg.type === "track-info") {
+          syncStreamMetadata(msg.payload || msg.data || msg);
         }
       };
 
@@ -1475,6 +1554,7 @@
     };
 
     /* ================= INIT ================= */
+    applyCoverImage(DEFAULT_COVER);
     renderSlideContent();
     connectWS();
   </script>
