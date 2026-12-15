@@ -68,6 +68,33 @@
       filter: contrast(1.06) saturate(1.12) brightness(0.95);
     }
 
+    /* YouTube Video Layer for Listeners */
+    .yt-listener-mount {
+      position: fixed;
+      top: calc(108px + env(safe-area-inset-top, 0px));
+      left: 18px;
+      right: 18px;
+      height: min(30vh, 250px);
+      z-index: 8;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #050507;
+      border: 1px solid rgba(255, 30, 45, 0.45);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
+      display: none;
+    }
+
+    .yt-listener-mount.active {
+      display: block;
+    }
+
+    .yt-listener-mount iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
     /* Moody Grayscale Spotlight & Crimson Headphone Rim Overlay */
     .cyberpunk-lighting {
       position: absolute;
@@ -417,6 +444,13 @@
         box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
       }
 
+      .yt-listener-mount {
+        top: 112px;
+        left: 44px;
+        right: 44px;
+        height: 240px;
+      }
+
       .hero-image {
         object-position: center 16%;
       }
@@ -501,6 +535,14 @@
         overflow: hidden;
         border: 1px solid rgba(255, 255, 255, 0.16);
         box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85);
+      }
+
+      .yt-listener-mount {
+        top: 104px;
+        right: 60px;
+        left: auto;
+        width: min(44vw, 608px);
+        height: min(44vh, 360px);
       }
 
       .hero-image {
@@ -619,6 +661,14 @@
         border-radius: 44px;
         overflow: hidden;
         border: 2px solid rgba(255, 30, 45, 0.35);
+      }
+
+      .yt-listener-mount {
+        top: 148px;
+        right: 92px;
+        left: auto;
+        width: calc(46vw - 48px);
+        height: 460px;
       }
 
       .hero-image {
@@ -873,6 +923,11 @@
     <!-- Subtle Status Toast -->
     <div class="toast-banner" id="toastBanner" role="status">
       Syncing live stream...
+    </div>
+
+    <!-- YouTube Player Container for Synced Video -->
+    <div class="yt-listener-mount" id="ytListenerMount" aria-label="BiharFM YouTube Video Player">
+      <div id="ytListenerPlayerDiv"></div>
     </div>
 
     <!-- Fullscreen / Framed Hero Artwork Layer -->
@@ -1167,6 +1222,7 @@
     const fullscreenBtn = document.getElementById("fullscreenBtn");
     const fsExpandIcon = document.getElementById("fsExpandIcon");
     const fsExitIcon = document.getElementById("fsExitIcon");
+    const ytListenerMount = document.getElementById("ytListenerMount");
 
     /* ================= FULLSCREEN TOGGLE ================= */
     function isFullScreenActive() {
@@ -1222,6 +1278,171 @@
     document.addEventListener("webkitfullscreenchange", updateFullscreenButtonUI);
     document.addEventListener("mozfullscreenchange", updateFullscreenButtonUI);
     document.addEventListener("MSFullscreenChange", updateFullscreenButtonUI);
+
+    /* ================= YOUTUBE IFRAME SYNC STATE ================= */
+    let ytListenerPlayer = null;
+    let ytApiLoaded = false;
+    let isYtModeActive = false;
+    let currentYtVideoId = "";
+    let pendingYtState = null;
+
+    function ensureYouTubeApiScript() {
+      if (window.YT && window.YT.Player) {
+        ytApiLoaded = true;
+        return;
+      }
+      if (document.getElementById("yt-listener-api-script")) return;
+      const tag = document.createElement("script");
+      tag.id = "yt-listener-api-script";
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    }
+
+    function setPlayButtonVisual(playing) {
+      playBtn.classList.toggle("playing", !!playing);
+      playIcon.style.display = playing ? "none" : "block";
+      pauseIcon.style.display = playing ? "block" : "none";
+    }
+
+    function applyYtStateToPlayer(state) {
+      if (!state || typeof state !== "object") return;
+      const videoId = String(state.videoId || currentYtVideoId || "").trim();
+      if (!videoId) return;
+
+      isYtModeActive = true;
+      ytListenerMount.classList.add("active");
+
+      try {
+        if (!player.paused) player.pause();
+      } catch {}
+
+      syncStreamMetadata({
+        title: state.title || "YouTube Video",
+        artist: state.artist || "YouTube",
+        cover: state.cover || (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : "")
+      });
+
+      if (!window.YT || !window.YT.Player) {
+        pendingYtState = state;
+        ensureYouTubeApiScript();
+        return;
+      }
+
+      const startSec = Number(state.currentTime) || 0;
+      const shouldPlay = state.playing !== undefined ? !!state.playing : (state.action !== "pause");
+      const volPct = state.volume !== undefined ? Math.max(0, Math.min(100, Math.round(Number(state.volume) * 100))) : 80;
+      const rate = Number(state.playbackRate) || 1;
+
+      if (!ytListenerPlayer) {
+        currentYtVideoId = videoId;
+        pendingYtState = state;
+        ytListenerPlayer = new window.YT.Player("ytListenerPlayerDiv", {
+          width: "100%",
+          height: "100%",
+          videoId,
+          playerVars: {
+            autoplay: shouldPlay ? 1 : 0,
+            controls: 1,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            start: Math.floor(startSec)
+          },
+          events: {
+            onReady: (ev) => {
+              const latest = pendingYtState || state;
+              const lVol = latest.volume !== undefined ? Math.max(0, Math.min(100, Math.round(Number(latest.volume) * 100))) : 80;
+              const lPlay = latest.playing !== undefined ? !!latest.playing : (latest.action !== "pause");
+              const lSec = Number(latest.currentTime) || 0;
+              const lRate = Number(latest.playbackRate) || 1;
+
+              try {
+                ev.target.setVolume(lVol);
+                if (latest.muted) ev.target.mute();
+                else ev.target.unMute();
+                ev.target.setPlaybackRate(lRate);
+                if (lSec > 0) ev.target.seekTo(lSec, true);
+                if (lPlay) ev.target.playVideo();
+                else ev.target.pauseVideo();
+              } catch {}
+              setPlayButtonVisual(lPlay);
+              connText.textContent = "Live";
+            },
+            onStateChange: (ev) => {
+              const YTState = window.YT?.PlayerState || {};
+              if (ev.data === YTState.PLAYING) {
+                setPlayButtonVisual(true);
+                connText.textContent = "Live";
+              } else if (ev.data === YTState.PAUSED) {
+                setPlayButtonVisual(false);
+              }
+            }
+          }
+        });
+        return;
+      }
+
+      pendingYtState = state;
+      try {
+        if (videoId !== currentYtVideoId) {
+          currentYtVideoId = videoId;
+          if (shouldPlay) {
+            ytListenerPlayer.loadVideoById({ videoId, startSeconds: startSec });
+          } else {
+            ytListenerPlayer.cueVideoById({ videoId, startSeconds: startSec });
+          }
+        } else if (state.action === "seek") {
+          ytListenerPlayer.seekTo(startSec, true);
+        } else if (state.action === "pause") {
+          ytListenerPlayer.pauseVideo();
+        } else if (state.action === "play") {
+          if (startSec > 0 && typeof ytListenerPlayer.getCurrentTime === "function") {
+            const cur = Number(ytListenerPlayer.getCurrentTime()) || 0;
+            if (Math.abs(cur - startSec) > 1.8) {
+              ytListenerPlayer.seekTo(startSec, true);
+            }
+          }
+          ytListenerPlayer.playVideo();
+        } else {
+          if (startSec > 0 && typeof ytListenerPlayer.getCurrentTime === "function") {
+            const cur = Number(ytListenerPlayer.getCurrentTime()) || 0;
+            if (Math.abs(cur - startSec) > 1.8) {
+              ytListenerPlayer.seekTo(startSec, true);
+            }
+          }
+          if (shouldPlay) ytListenerPlayer.playVideo();
+          else ytListenerPlayer.pauseVideo();
+        }
+
+        ytListenerPlayer.setVolume(volPct);
+        if (state.muted) ytListenerPlayer.mute();
+        else ytListenerPlayer.unMute();
+        ytListenerPlayer.setPlaybackRate(rate);
+      } catch {}
+
+      setPlayButtonVisual(shouldPlay);
+      connText.textContent = "Live";
+    }
+
+    function hideYouTubePlayer() {
+      isYtModeActive = false;
+      pendingYtState = null;
+      ytListenerMount.classList.remove("active");
+      if (ytListenerPlayer && typeof ytListenerPlayer.pauseVideo === "function") {
+        try { ytListenerPlayer.pauseVideo(); } catch {}
+      }
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiLoaded = true;
+      if (pendingYtState) {
+        const next = pendingYtState;
+        pendingYtState = null;
+        applyYtStateToPlayer(next);
+      }
+    };
+
+    ensureYouTubeApiScript();
 
     /* ================= STREAM ARTWORK & METADATA STATE ================= */
     let activeStreamCover = DEFAULT_COVER;
@@ -1319,7 +1540,7 @@
     function renderSlideContent() {
       const data = biharFmSlides[currentSlide];
       const nextKicker = (currentSlide === 1 && isStreamActive)
-        ? "BiharFM • Now Playing Live"
+        ? (isYtModeActive ? "BiharFM • YouTube Live" : "BiharFM • Now Playing Live")
         : data.kicker;
 
       if (slideKicker.textContent !== nextKicker) {
@@ -1433,6 +1654,19 @@
     /* ================= TIME COUNTER ================= */
     let lastSeconds = -1;
     setInterval(() => {
+      if (isYtModeActive && ytListenerPlayer && typeof ytListenerPlayer.getCurrentTime === "function") {
+        try {
+          const ytSec = Math.floor(Number(ytListenerPlayer.getCurrentTime()) || 0);
+          if (ytSec >= 0 && ytSec !== lastSeconds) {
+            lastSeconds = ytSec;
+            const m = String(Math.floor(ytSec / 60)).padStart(2, "0");
+            const s = String(ytSec % 60).padStart(2, "0");
+            timeCounter.textContent = `${m}:${s}`;
+          }
+          return;
+        } catch {}
+      }
+
       if (player && !isNaN(player.currentTime)) {
         const t = Math.floor(player.currentTime);
         if (t !== lastSeconds) {
@@ -1466,7 +1700,7 @@
       }
     }
 
-    /* ================= WS + WEBRTC ================= */
+    /* ================= WS + WEBRTC + YT SYNC ================= */
     let ws = null;
     let pc = null;
     let retryCount = 0;
@@ -1510,6 +1744,11 @@
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
 
+        if (msg.type === "youtube-state" || msg.type === "youtube-control") {
+          applyYtStateToPlayer(msg.payload || msg.data || msg);
+          return;
+        }
+
         if (
           msg.type === "sync-listeners" ||
           msg.type === "request-listeners" ||
@@ -1534,13 +1773,16 @@
 
           roomBadge.innerHTML = `<span>${assignedRoom}</span>`;
           roomBadge.style.display = "inline-flex";
-          if (msg.metadata || msg.track || msg.nowPlaying) {
+          if (msg.youtubeState) {
+            applyYtStateToPlayer(msg.youtubeState);
+          } else if (msg.metadata || msg.track || msg.nowPlaying) {
             syncStreamMetadata(msg.metadata || msg.track || msg.nowPlaying);
           }
           return;
         }
 
         if (msg.type === "offer") {
+          hideYouTubePlayer();
           connText.textContent = "Connecting";
           if (msg.metadata || msg.track || msg.nowPlaying || msg.title || msg.cover) {
             syncStreamMetadata(msg.metadata || msg.track || msg.nowPlaying || msg);
@@ -1606,7 +1848,10 @@
         }
 
         if (msg.type === "metadata" || msg.type === "now-playing" || msg.type === "track-info") {
-          syncStreamMetadata(msg.payload || msg.data || msg);
+          const payload = msg.payload || msg.data || msg;
+          if (!isYtModeActive) {
+            syncStreamMetadata(payload);
+          }
         }
       };
 
@@ -1637,6 +1882,21 @@
 
     /* ================= PLAYER CONTROLS ================= */
     playBtn.onclick = async () => {
+      if (isYtModeActive && ytListenerPlayer) {
+        try {
+          const st = typeof ytListenerPlayer.getPlayerState === "function" ? ytListenerPlayer.getPlayerState() : -1;
+          const YTState = window.YT?.PlayerState || {};
+          if (st === YTState.PLAYING) {
+            ytListenerPlayer.pauseVideo();
+            setPlayButtonVisual(false);
+          } else {
+            ytListenerPlayer.playVideo();
+            setPlayButtonVisual(true);
+          }
+        } catch {}
+        return;
+      }
+
       if (!player.srcObject) {
         announceListener(true);
         showToast("Syncing live BiharFM stream...");
@@ -1647,14 +1907,12 @@
     };
 
     player.onplay = () => {
-      playBtn.classList.add("playing");
-      playIcon.style.display = "none";
-      pauseIcon.style.display = "block";
+      if (isYtModeActive) return;
+      setPlayButtonVisual(true);
     };
     player.onpause = () => {
-      playBtn.classList.remove("playing");
-      playIcon.style.display = "block";
-      pauseIcon.style.display = "none";
+      if (isYtModeActive) return;
+      setPlayButtonVisual(false);
     };
 
     /* ================= PWA INSTALL ================= */
